@@ -1,0 +1,92 @@
+"""PowerShell-friendly command line for the healthy Block 1 flow."""
+
+import argparse
+
+import uvicorn
+
+from .db import connect
+from .faults import FaultConfig, FaultScenario
+from .router import drain_outbox
+from .settings import DATABASE_PATH
+from .worker import drain_work, process_one, request_manual_replay
+from .workload import run_workload
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="serverless-rca")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("init", help="create the local SQLite schema")
+    serve = commands.add_parser("serve", help="start the local FastAPI interface")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    workload = commands.add_parser(
+        "workload", help="run a bounded healthy or single-fault workload"
+    )
+    workload.add_argument("--count", type=int, default=10)
+    workload.add_argument("--concurrency", type=int, default=2)
+    workload.add_argument("--seed", type=int, default=17)
+    workload.add_argument(
+        "--fault",
+        choices=[scenario.value for scenario in FaultScenario],
+        help="inject exactly one local fault scenario; omitted means healthy control",
+    )
+    workload.add_argument(
+        "--persistent",
+        action="store_true",
+        help="repeat transient fault on all automatic attempts",
+    )
+    workload.add_argument("--cold-start-workers", type=int, default=3)
+    workload.add_argument("--cold-start-delay-ms", type=int, default=35)
+    workload.add_argument("--downstream-delay-ms", type=int, default=150)
+    workload.add_argument("--deadline-ms", type=int, default=100)
+    commands.add_parser("worker-once", help="process one queued order")
+    commands.add_parser("route-once", help="dispatch one local outbox event")
+    replay = commands.add_parser("replay", help="explicitly replay one exhausted DLQ message once")
+    replay.add_argument("--message-id", required=True)
+    replay.add_argument("--operator", required=True)
+    replay.add_argument("--reason", required=True)
+    args = parser.parse_args()
+
+    if args.command == "init":
+        connection = connect(DATABASE_PATH)
+        connection.close()
+        print(f"Initialized local simulation database: {DATABASE_PATH}")
+    elif args.command == "serve":
+        uvicorn.run("serverless_rca.api:app", host=args.host, port=args.port)
+    elif args.command == "workload":
+        fault = (
+            FaultConfig(
+                scenario=FaultScenario(args.fault),
+                seed=args.seed,
+                persistent=args.persistent,
+                cold_start_workers=args.cold_start_workers,
+                cold_start_delay_ms=args.cold_start_delay_ms,
+                downstream_delay_ms=args.downstream_delay_ms,
+                deadline_ms=args.deadline_ms,
+            )
+            if args.fault
+            else None
+        )
+        path = run_workload(
+            count=args.count, concurrency=args.concurrency, seed=args.seed, fault=fault
+        )
+        print(f"Workload complete. Summary: {path}")
+    elif args.command == "worker-once":
+        result = drain_work(max_messages=1)
+        print(f"Worker result: {result}")
+    elif args.command == "route-once":
+        result = drain_outbox(max_events=1)
+        print(f"Published local events: {result}")
+    elif args.command == "replay":
+        replay_id = request_manual_replay(
+            message_id=args.message_id,
+            operator=args.operator,
+            reason=args.reason,
+        )
+        result = process_one(message_id=args.message_id)
+        print(f"Replay request {replay_id}: {result}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

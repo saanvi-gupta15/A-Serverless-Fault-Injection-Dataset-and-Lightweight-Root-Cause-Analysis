@@ -1,0 +1,13 @@
+# Approved local runtime and bounded, regenerable outputs (keep out of Git).
+.runtime/
+.venv/
+.cache/
+.tmp/
+outputs/
+*.sqlite3
+*.sqlite3-journal
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/

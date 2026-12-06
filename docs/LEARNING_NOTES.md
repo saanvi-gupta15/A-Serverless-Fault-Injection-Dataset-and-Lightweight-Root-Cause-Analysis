@@ -1,0 +1,108 @@
+# Learning Notes — Block 1
+
+These notes teach the implementation in small pieces. The local program models selected AWS concepts; it is not deployed on AWS and does not claim identical service behavior.
+
+## 1. Request handling and the local API Gateway/Lambda analogy
+
+**What and why:** FastAPI exposes `POST /orders`, validates a small JSON request, and calls a normal Python service function. This gives the project a real HTTP boundary while keeping the business rule independently testable.
+
+**How it works:** Pydantic checks `sku` and `quantity` before the handler. The handler creates an order, a request ID, a trace ID and a message ID. Those identifiers let us follow one request even after the worker runs separately.
+
+**Real system and alternatives:** API Gateway can route/guard an HTTP request before Lambda runs. This local FastAPI/Python arrangement models that separation only. A standard-library HTTP server would avoid FastAPI but provide less ergonomic validation and API documentation; the approved FastAPI stack is small enough for this project.
+
+**What can go wrong and how to investigate:** A malformed request should fail validation; a database lock or disk error can prevent persistence. Check HTTP status, structured log fields, the order row, and its work-message row. Never infer that an accepted HTTP response means the background workflow is complete.
+
+**Verification and limits:** Unit tests exercise service and durable flow; the `/health` route and PowerShell `Invoke-RestMethod` exercise the HTTP surface. FastAPI is not API Gateway, and the local process has no managed scaling, authentication, or gateway quotas.
+
+## 2. SQLite transactions, commands, and the outbox
+
+**What and why:** A transaction makes a group of database updates succeed together or roll back together. The order and its work command are committed atomically so the application cannot accept an order but lose the command that should process it.
+
+**How it works:** SQLite `BEGIN IMMEDIATE` reserves the write transaction. The worker later changes order state, stores a `processed_work` idempotency record, and inserts an outbox event in one transaction. Its acknowledgement is committed with those local effects. The router and subscriber use separate transactions to make the crash-after-publish window observable and recoverable.
+
+**Real system and alternatives:** A production system may use managed queues, event buses and databases. SQLite is appropriate for a small local learning environment, but it has one writer at a time and does not provide distributed transactions with a remote broker.
+
+**Failure investigation:** Inspect `orders`, `work_messages`, `processed_work`, `outbox_events`, `subscriber_inbox`, and `order_events`. A missing work row after order acceptance points to intake atomicity; an acknowledged command without its processed-work row would indicate a serious invariant violation.
+
+**Verification and limits:** The rollback test verifies all-or-nothing intake. Worker/outbox tests inspect the durable state. Local SQLite commits are atomic within that database; sending an event to a future remote broker could still be duplicated if a router crashes after send and before recording publication.
+
+## 3. Leases, acknowledgement, at-least-once delivery, and idempotency
+
+**What and why:** A lease temporarily gives one worker responsibility for a message. Acknowledgement tells the queue that durable processing finished. If a process stops before acknowledgement, lease expiry makes the command eligible again; so delivery may happen more than once.
+
+**How it works:** Claiming a work item changes it to `IN_FLIGHT`, sets a 30-second lease, and increments its original attempt counter. The approved local automatic limit is three total attempts. The business effect and `processed_work(message_id)` key share a transaction. A repeated delivery with the same message ID checks that key, avoids repeating the effect, and then acknowledges.
+
+Subscriber deduplication is separate: `(subscriber_id, event_id)` protects an event consumer after the worker has already completed. The keys are different because they protect different stages.
+
+**Failure investigation:** Compare attempt count, lease deadline, status, processed-work key and acknowledgement time. In the recovery test, a router's subscriber effect commits, then the router stops before publication status is saved. Redelivery sees the subscriber inbox key and does not repeat the effect.
+
+**Alternatives and limits:** Immediate, fixed and exponential retry schedules trade simplicity, predictability and retry spreading. The approved local policy is bounded and seeded for future reproducible faults; no fault injection is enabled in Block 1. These settings do not reproduce SQS or EventBridge guarantees.
+
+## 4. Correlation and structured JSON logs
+
+**What and why:** Logs are easier to follow when each record contains stable identifiers. A trace ID groups the whole request path; span IDs identify one operation; parent-span IDs record the observed handoff; message/event IDs identify asynchronous work.
+
+**How it works:** The intake, worker and router write JSON records with UTC timestamp, component, operation, outcome, identifiers and duration. A 5 MiB rotating handler keeps at most three files. Context is passed through the persisted message/event payload instead of relying on thread-local state.
+
+**How support engineers use it:** Start with an order or request ID, filter the JSON lines for the trace ID, then compare API, worker and router durations and the database statuses. If the API accepted but no worker span exists, inspect the work queue; if the worker completed but no router span exists, inspect the outbox.
+
+**Alternatives and limits:** OpenTelemetry was deferred so the project has one telemetry model initially. This version provides correlated local log records and span-like IDs, not a full OpenTelemetry SDK, exporter, metrics backend, or AWS X-Ray integration.
+
+## 5. Bounded workload and storage preflight
+
+**What and why:** A student laptop needs predictable run size and retained output. The runner rejects counts above 100 and concurrency above 5 before database writes. It estimates DB growth and output, reserves rollback-journal space up to the projected database size, checks the D: drive, and enforces 25 MiB per-run output, 100 MiB DB, 250 MiB outputs directory, and 3 GiB aggregate project absolute limits.
+
+**How to debug:** A rejected run should state the limit that failed. Reduce the count/concurrency or review retained outputs. The program never deletes older output to make room. D: is the only approved project location.
+
+**Limits:** The row-size projection is conservative rather than a formal upper bound on every future schema. The seed deterministically controls generated SKU and quantity values; generated IDs and timestamps intentionally differ between runs. Dataset and fault experiments need their own estimates and preflight before those blocks are implemented.
+
+## 6. Windows PowerShell and Unix/Linux learning
+
+Use PowerShell commands to navigate (`Set-Location`), list (`Get-ChildItem`), search (`Select-String`), inspect processes (`Get-Process`), check ports (`Get-NetTCPConnection`), and inspect environment variables (`$env:TEMP`). Python commands run from `.venv` on D:.
+
+The same ideas translate to Unix/Linux: `pwd`, `ls`, `find`/`grep`, `ps`, `ss`, and `printenv`. WSL is not required; installing it would need separate storage review and approval. Where available, use eligible Skill Builder labs for the AWS side; otherwise compare the local behavior with AWS documentation and explain the difference.
+
+## Checkpoint questions
+
+1. Why are an accepted order and its work message written in one transaction?
+2. Why can the worker receive the same message more than once?
+3. How does `message_id` dedup differ from `(subscriber_id, event_id)` dedup?
+4. What evidence distinguishes a worker backlog from a slow API request?
+5. Which guarantees here are local SQLite behavior, and which would require verification in AWS?
+
+## 7. Fault injection and experiments
+
+**What and why:** Fault injection deliberately introduces a controlled failure so we can test whether telemetry explains it and whether recovery follows policy. Each run has an experiment ID, seed, mode, one optional scenario, target and configuration. Healthy controls have `mode=healthy` and no fault scenario; injected runs have `mode=fault-injected`. The six original scenarios remain independent.
+
+**How each fault enters this local flow:**
+
+| Fault | Injection point | What to observe |
+|---|---|---|
+| Throttling | Worker admission after message lease, as a simulated capacity rejection | A transient failure, retry delay and queue-wait increase |
+| Timeout | Local downstream-operation stub sleeps past its deadline | Separate queue wait from operation duration; retry then recover, or DLQ if persistent |
+| Cold-start storm | First configured number of simulated worker starts incur initialization delay | Cold/warm state and delay; latency alone succeeds, deadline breach becomes a transient timeout |
+| Downstream 5xx | Local payment dependency stub returns a simulated 503 | Dependency failure, retry count and recovery/DLQ |
+| IAM denial | Local policy check for principal `worker-role`, action `order:process`, target order | Permanent authorization denial and quarantine without order effect |
+| Poison message | Work-command schema validation before business processing | Permanent malformed command, quarantine, no order effect |
+
+No network call is made to a dependency, and the IAM scenario does not evaluate AWS policies. The throttling point is deliberately after claim so the leased message consumes the approved attempt budget. The cold-start setting represents a bounded set of local invocations, not actual Lambda containers.
+
+## 8. Retry policy, DLQ and manual replay
+
+At-least-once delivery means a command may be attempted again if completion is uncertain. The automatic policy allows three total attempts, with waits of 100 ms then 200 ms, deterministic seeded jitter from 0 to 50 ms, and a 250 ms maximum wait. The first transient fault defaults to one failure per message so the following attempt can demonstrate recovery. `--persistent` repeats transient faults and exercises the DLQ. Permanent IAM and poison failures quarantine immediately. Lease expiry increments the original counter.
+
+The CLI's `replay` operation is explicit and allows one attempt per exhausted DLQ message after an operator supplies identity and reason. It records request time and outcome separately from automatic attempts. A failed manual replay ends in `INSPECT_ONLY`. Replaying a completed message checks its existing `message_id` effect marker; the deterministic event ID derived from that ID keeps the original downstream event identity.
+
+These are local policies. They do not claim to match SQS retry timings, Lambda retry behavior, EventBridge delivery, or AWS DLQ guarantees.
+
+## 9. Reading the new telemetry
+
+Each JSON record now distinguishes `mode`, `fault_scenario`, `fault_target`, experiment/request/trace/span/parent-span IDs, message/event/order IDs, outcome, operation duration and queue wait. Metrics are compact SQLite aggregates per experiment: attempt count, retry count, max queue depth, queue-wait sum/max, worker processing-time sum, injected failure counts, cold-start counts/delays, and published event count. Use an experiment ID to keep control and treatment results separate. Queue wait includes time before a retry becomes available; processing time measures the worker attempt itself.
+
+For a timeout, first inspect `queue_wait_ms`. A high queue wait indicates backlog; a long `duration_ms` with timeout evidence indicates the simulated downstream operation exceeded its deadline. For a cold-start run, check `worker_state` and initialization delay before calling it a failure. For an IAM denial, inspect the principal/action detail and confirm that no `processed_work` or outbox effect was committed.
+
+**Alternatives and limitations:** This telemetry uses Python logging, SQLite aggregates and explicit IDs. OpenTelemetry remains deferred. The records are correlated local span-like log entries, not OpenTelemetry spans or X-Ray traces. Timing is host-dependent, so seeds reproduce inputs and jitter, not exact wall-clock durations.
+
+## Block 2 verification checkpoint
+
+The automated tests cover each of the six scenarios, transient recovery, permanent quarantine, the three-attempt DLQ bound, successful and failed manual replay, replay-limit enforcement, effect deduplication after crash recovery, and healthy-versus-injected run labels. Read the concrete `pytest` evidence in the implementation log; do not treat synthetic fault results as production AWS behavior.

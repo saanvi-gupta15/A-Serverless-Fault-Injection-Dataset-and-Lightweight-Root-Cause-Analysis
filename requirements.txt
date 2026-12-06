@@ -1,0 +1,22 @@
+# Direct, reviewed runtime and development dependency pins for CPython 3.14 x64.
+# This fully resolved set intentionally has no optional extras or OpenTelemetry.
+fastapi==0.140.0
+starlette==1.10.0
+uvicorn==0.55.0
+pytest==9.2.0
+ruff==0.17.6
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+colorama==0.4.6
+h11==0.16.0
+idna==3.21
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pydantic==2.14.4
+pydantic-core==2.50.5
+Pygments==2.21.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
