@@ -115,7 +115,7 @@ DLQ -> REPLAY_PENDING -> REPLAY_IN_FLIGHT -> PUBLISHED or INSPECT_ONLY
 
 1. Accept O-42 and commit its row plus work command M-42.
 2. Worker leases M-42 and increments its automatic counter.
-3. Worker commits O-42=SHIPPED, processed-work(M-42), and outbox event E-42.
+3. Worker commits O-42=PROCESSED, processed-work(M-42), and outbox event E-42.
 4. Worker crashes before ack. Lease expiry redelivers M-42 and increments the same counter.
 5. Next worker sees processed-work(M-42), skips the order effect, and acknowledges.
 6. Router dispatches E-42. For an external send, crash before PUBLISHED may cause a duplicate.
@@ -135,9 +135,13 @@ Alongside the four blocks, practice incident triage from a symptom; trace reques
 
 Storage policy: preferred aggregate <=2 GiB; setup preflight stop 2.5 GiB; absolute cap 3 GiB. A fresh check before approved setup measured 48.81 GiB free on D: and 178.96 MiB in the project after Python/dependency setup. These are measured current values, not a future peak estimate. Installation and experiment preflight includes runtime/environment, dependencies, package downloads and caches, temporary extraction, logs, database, datasets, and outputs. Project-managed files stay on D:; no spillover is permitted.
 
-OpenTelemetry is deferred by decision. Initial telemetry uses standard-library JSON logging and explicit request, trace, span, parent-span, message, event, and order identifiers; this is one local correlation model, not a competing telemetry stack. Standard-library adjacency maps support later graph nodes/edges and traversal; NetworkX is out of scope unless reconsidered.
+OpenTelemetry is deferred by decision. Initial telemetry uses standard-library JSON logging and explicit request, trace, span, parent-span, message, event, and order identifiers; this is one local correlation model, not a competing telemetry stack. Standard-library node and edge records now represent the observed execution graph; NetworkX is out of scope unless reconsidered.
 
-AWS IAM, Lambda lifecycle/scaling, distributed SQS, EventBridge matching, DynamoDB consistency, CloudWatch and X-Ray are not reproduced. Blocks 1 and 2 are implemented; Blocks 3 and 4 keep their approval gates.
+AWS IAM, Lambda lifecycle/scaling, distributed SQS, EventBridge matching, DynamoDB consistency, CloudWatch and X-Ray are not reproduced. Blocks 1–3 are implemented locally; Block 4 evaluation remains pending.
+
+## Block 3 dataset and RCA boundary
+
+A read-only case builder projects one completed experiment's SQLite state and retained JSON logs into a versioned, allowlisted feature record. Injector scenario, target and mode go to a separate label file. The ranker opens only the feature JSONL, builds a standard-library graph from observed spans and explicit message/event handoffs, then writes an explainable component ranking. No label is supplied to it. Runtime failure records identify the operational stage that raised an error; they never copy the hidden target into the exported feature. Synthetic stage diagnostics can make localization easier than real incidents, so Block 4 must compare fairly with baselines and disclose this limit. The score and graph are diagnostic hypotheses, not a claim of causal proof or measured accuracy.
 
 ## Block 2 fault and observability boundary
 
@@ -145,5 +149,5 @@ AWS IAM, Lambda lifecycle/scaling, distributed SQS, EventBridge matching, Dynamo
 
 Each CLI run is stored as an experiment with healthy/fault-injected mode, seed and scenario target. Correlated JSON hop records and bounded SQLite metrics preserve experiment/request/trace/span/parent/message/event/order identifiers. Queue wait is measured separately from worker processing duration. Fault metadata is explicit so later dataset work can keep hidden labels separate from ranker features.
 
-The current fault-injection experiment summary is compact JSON under `outputs/`. It is not a labelled dataset, RCA result, or evaluation result. Simultaneous faults, causal graph construction, ranking and evaluation remain later blocks.
+The Block 2 fault-injection experiment summary is compact JSON under `outputs/`. It is not itself a labelled dataset, RCA result, or evaluation result. Block 3 now derives separate case files, graphs and rankings from completed experiments. Simultaneous faults and evaluation remain later work.
 Block 2 final measured footprint: 194.62 MiB aggregate on D:, with 48.79 GiB free. This includes the approved runtime/environment/caches, retained project files, temporary migration probe, and bounded outputs. The latest paired control/treatment summaries are approximately kilobyte-scale; the complete outputs directory remains below 1 MiB.

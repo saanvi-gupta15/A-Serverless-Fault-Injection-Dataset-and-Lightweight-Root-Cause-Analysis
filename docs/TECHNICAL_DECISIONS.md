@@ -82,3 +82,13 @@ The approved initial setup plan projected 325-930 MiB retained and 500-1,100 MiB
 | Schema migration | Additive columns/tables, preserving existing rows | A copy of the existing database retained all original row counts and passed SQLite foreign-key check before the live workload migration. |
 
 Transient one-shot faults demonstrate recovery; persistent mode demonstrates the three-attempt DLQ boundary. The explicit one-time manual replay remains separately audited, preserves automatic attempts and becomes inspect-only on failure. No run silently deletes data.
+
+## Block 3 implementation choices
+
+| Area | Implemented choice | Reason and limitation |
+|---|---|---|
+| Case format | One completed experiment per `case-1` JSONL feature and separate JSONL label; CSV is a label-free index | Small, inspectable and versioned. A crash between three direct file writes can leave a partial export; files are never silently overwritten. |
+| Leakage boundary | Explicit allowlists and recursive hidden-key validation | The ranker sees exported observations only. Legacy logs whose component was copied from injector target are excluded; raw logs/DB remain restricted diagnostic sources. |
+| Graph | Standard-library nodes/edges with message/event-ID evidence | Keeps asynchronous relationships inspectable without NetworkX. Missing retained logs reduce graph completeness. |
+| RCA | Fixed operational-stage candidates and transparent capped heuristic | Deterministic explanations make failures debuggable. Stage-specific synthetic error records may simplify localization; weights, accuracy and fairness against baselines are still untested. |
+| Storage | In-memory assembly, byte measurement and existing preflight before exclusive writes | Fits the 25 MiB per-run, 250 MiB outputs and 3 GiB project caps without new dependencies; no automatic cleanup. |

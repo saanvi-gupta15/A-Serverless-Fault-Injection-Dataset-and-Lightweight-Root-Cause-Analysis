@@ -106,3 +106,35 @@ For a timeout, first inspect `queue_wait_ms`. A high queue wait indicates backlo
 ## Block 2 verification checkpoint
 
 The automated tests cover each of the six scenarios, transient recovery, permanent quarantine, the three-attempt DLQ bound, successful and failed manual replay, replay-limit enforcement, effect deduplication after crash recovery, and healthy-versus-injected run labels. Read the concrete `pytest` evidence in the implementation log; do not treat synthetic fault results as production AWS behavior.
+
+## 10. Block 3: building a labelled case without teaching the answer to the ranker
+
+**What and why:** A labelled dataset pairs observed evidence with an answer known from the experiment injector. If the same file gives the algorithm the scenario or target, the reported ranking becomes meaningless: it is reading the answer, not diagnosing the incident. We therefore save a `case-1` feature JSONL record and a separate ground-truth label JSONL record, linked only by `case_id`. The evaluator in Block 4 will join them after the prediction is saved.
+
+**How it works:** The exporter reads a completed experiment from SQLite in read-only mode, selects allowlisted order, work, outbox, attempt and metric fields, and strips injector fields from correlated logs. It discards free-form log details and older failure records whose component name was copied directly from the hidden target. It measures all three output files before writing and runs the existing D: storage preflight. Existing files are never replaced.
+
+**AWS relationship and alternatives:** A support engineer often has incident logs and metrics, while a test harness or postmortem provides the eventual answer. Real AWS CloudWatch/X-Ray data would need separate collection, permission and schema work. We use standard-library JSONL/CSV and SQLite here; Pandas, a telemetry backend or a large external dataset would add storage and obscure the learning objective. The seed reproduces order inputs and retry jitter, not thread scheduling or exact timings.
+
+**What can go wrong and how to debug:** If an experiment is unfinished, export stops. If log rotation has removed its spans, `evidence_gaps` says so. Compare an exported feature file with its label file and confirm that `fault_scenario`, `fault_target` and `mode` are absent from features. `python -m serverless_rca rca --features <labels-file>` should fail schema validation. A crash during a three-file export can leave partial files; inspect them rather than deleting or overwriting automatically.
+
+## 11. Block 3: execution graph versus causal proof
+
+**What and why:** A graph lets us follow an order from API intake through a queued command, worker and routed event. A synchronous function call can use a parent-span relationship. An asynchronous handoff needs stronger evidence: the same durable message or event ID on both sides. Two close timestamps do not prove one operation caused another.
+
+**How it works:** The builder makes nodes for observed log spans and persisted messages/events. It adds an enqueue/consume edge only with the same `message_id`, and a publish/deliver edge only with the same `event_id`. Each edge stores its supporting ID. The worker log's parent span is useful for correlation but does not by itself become a synchronous edge across a queue.
+
+**AWS relationship and alternatives:** X-Ray or OpenTelemetry may show links across asynchronous boundaries when instrumented. Our small local graph represents the same *idea* of correlation and handoff, not AWS trace fidelity. Standard Python dictionaries/lists are sufficient for ≤100 orders; NetworkX would be reasonable for larger graph analysis but is unnecessary here.
+
+**Investigation:** If a worker span is missing, first check the work message state and attempts. If an event node exists but no router span follows, inspect outbox status and subscriber inbox. The graph can show where observations stop, but missing logging or rotation is another possible explanation. Verification tests remove handoffs and confirm that asynchronous edges disappear even while timestamps and parent IDs remain.
+
+## 12. Block 3: interpretable component ranking
+
+**What and why:** The RCA method assigns each candidate component a score from visible symptoms, then explains each score term. This is a diagnostic hypothesis, not a guaranteed root cause. A fixed candidate set makes comparisons with Block 4 baselines fair.
+
+**How it works:** Failed work attempts give the observed failing operational stage a strong capped signal. If its diagnostic log has expired, the broad worker receives the attempt signal and the evidence gap is disclosed. Cold initialization delay, queue wait and processing duration contribute smaller timing signals. Explicit graph edges touching failure spans add modest support. Fixed rules and alphabetical tie breaking make the result deterministic for the same feature case. A healthy case with no observed incident abstains.
+
+**Trade-offs and limitations:** The synthetic exception source is visible in current error logs, so identifying the failing stage can be easier than in a production incident where symptoms propagate elsewhere. The attempt error category is also strongly diagnostic, and the weights/thresholds are not empirically validated yet. Block 4 will compare actual predictions with the withheld labels and error-count, latency or graph baselines that see the same telemetry; it must publish per-fault results and failures too. The method uses no LLM or pretrained model.
+
+**How to investigate a wrong rank:** Open the `*.rca.json` explanation. Check `score_terms`, the cited failure categories, queue versus processing time, graph edges and `limitations`. Then inspect the original case's logs and database state by trace/message ID. If the source telemetry is missing or misleading, changing the score alone will not fix the evidence problem. A correct-looking result on one synthetic run is not an accuracy measurement.
+
+**Checkpoint:** Explain why `message_id` is necessary for an API→worker edge; why a label file must be separate; and why a high queue wait could be a downstream symptom rather than the original fault.

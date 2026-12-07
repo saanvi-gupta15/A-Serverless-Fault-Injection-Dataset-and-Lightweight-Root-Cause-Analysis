@@ -23,11 +23,13 @@ class SimulatedFailure(RuntimeError):
         *,
         permanent: bool = False,
         observed_delay_ms: int | None = None,
+        source_component: str = "order-worker",
     ):
         super().__init__(detail)
         self.category = category
         self.permanent = permanent
         self.observed_delay_ms = observed_delay_ms
+        self.source_component = source_component
 
 
 @dataclass(frozen=True)
@@ -98,12 +100,17 @@ class FaultInjector:
                         f"cold initialization took {delay_ms} ms; deadline was "
                         f"{self.config.deadline_ms} ms",
                         observed_delay_ms=delay_ms,
+                        source_component="worker-initialization",
                     )
                 return {"worker_state": "cold", "initialization_ms": delay_ms}
             return {"worker_state": "warm", "initialization_ms": 0}
 
         if scenario is FaultScenario.THROTTLING and self._active(attempt):
-            raise SimulatedFailure("throttling", "simulated worker capacity rejection")
+            raise SimulatedFailure(
+                "throttling",
+                "simulated worker capacity rejection",
+                source_component="worker-admission",
+            )
         if scenario is FaultScenario.TIMEOUT and self._active(attempt):
             delay_ms = self.config.downstream_delay_ms
             time.sleep(delay_ms / 1000)
@@ -112,16 +119,20 @@ class FaultInjector:
                     "timeout",
                     f"simulated downstream operation took {delay_ms} ms; deadline was "
                     f"{self.config.deadline_ms} ms",
+                    source_component="downstream-call",
                 )
         if scenario is FaultScenario.DOWNSTREAM_5XX and self._active(attempt):
             raise SimulatedFailure(
-                "downstream_5xx", "simulated payment dependency returned HTTP 503"
+                "downstream_5xx",
+                "simulated payment dependency returned HTTP 503",
+                source_component="payment-dependency",
             )
         if scenario is FaultScenario.IAM_DENIAL and self._active(attempt):
             raise SimulatedFailure(
                 "iam_denial",
                 "principal worker-role is denied action order:process on the target order",
                 permanent=True,
+                source_component="permission-policy",
             )
         if scenario is FaultScenario.POISON_MESSAGE:
             try:
@@ -137,5 +148,6 @@ class FaultInjector:
                     "poison_message",
                     "work command is malformed or missing required fields",
                     permanent=True,
+                    source_component="command-validator",
                 )
         return {"worker_state": "warm", "initialization_ms": 0}

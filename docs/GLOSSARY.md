@@ -20,6 +20,9 @@ This glossary explains terms used in the Serverless Fault-Injection Dataset and 
 | Fault injection | Deliberately introducing a controlled failure to study its effects and diagnosis. |
 | Fault identification/classification | Determining which fault category occurred, such as throttling or timeout. |
 | Ground truth | The known injected fault, target component, and timing recorded by the experiment harness. Hidden ground truth is excluded from RCA inputs. |
+| Label leakage | Accidentally giving a diagnostic method the hidden answer or an injector-derived equivalent in its feature input. It can make evaluation misleading. |
+| Feature case | The allowed observations supplied to the RCA method, such as attempts, timings, metrics, correlation IDs and handoff evidence. It excludes injector labels. |
+| Evidence gap | A recorded limit in the available observations, such as a rotated-away log span or a filtered legacy record. |
 | EventBridge | AWS managed event-routing service. A local event router models selected publish and route behavior. |
 | IAM denial | A simulated rejection of an action by a local authorization policy, not an AWS IAM call. |
 | Idempotency | A property where repeating an operation does not create unintended extra effects, useful when handling duplicate messages. |

@@ -256,7 +256,7 @@ def _finish_failure(
             increment_metric(
                 connection,
                 experiment_id=message["experiment_id"],
-                component=str(message["fault_target"] or "order-worker"),
+                component=failure.source_component,
                 name=f"{failure.category}_count",
                 value=1,
                 unit="events",
@@ -299,7 +299,7 @@ def _finish_failure(
     finally:
         connection.close()
     log_hop(
-        component=str(message["fault_target"] or "order-worker"),
+        component=failure.source_component,
         operation="process-order",
         outcome=outcome.lower(),
         request_id=str(message["request_id"]),

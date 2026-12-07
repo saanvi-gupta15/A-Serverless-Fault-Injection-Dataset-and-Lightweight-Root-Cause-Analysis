@@ -1,7 +1,7 @@
 # A-Serverless-Fault-Injection-Dataset-and-Lightweight-Root-Cause-Analysis
 Reproducible serverless fault-injection harness & labeled telemetry dataset (traces, metrics, logs) across API Gateway, Lambda, SQS, EventBridge & DynamoDB. Includes a lightweight Root-Cause Analysis (RCA) method using trace causal graphs and async-hop timing.
 
-> **Current state:** Blocks 1 and 2 implement the healthy order flow, six local fault scenarios and correlated observability. This project is a local simulation; it does not deploy to AWS or invoke AWS services. Dataset generation, causal graphs, RCA and evaluation are later blocks.
+> **Current state:** Blocks 1–3 implement the healthy order flow, six local fault scenarios, correlated observability, compact label-isolated cases, observed execution graphs and a provisional RCA ranker. Evaluation against baselines is Block 4. This project is a local simulation; it does not deploy to AWS or invoke AWS services.
 
 ## Run on Windows PowerShell
 
@@ -14,6 +14,15 @@ python -m serverless_rca workload --count 5 --concurrency 2 --seed 17 --fault do
 python -m pytest
 ruff check .
 ```
+
+To export and investigate one completed run, find its `experiment_id` in its `outputs/exp-*.json` summary, then run:
+
+```powershell
+python -m serverless_rca dataset --experiment-id 'exp-...'
+python -m serverless_rca rca --features 'D:\Serverless-Fault-Injection-RCA\serverless-rca\outputs\exp-....features.jsonl'
+```
+
+The dataset command creates separate `*.features.jsonl`, `*.labels.jsonl`, and label-free `*.features.csv` files. The RCA command reads **only** the feature JSONL and saves an explanation plus graph in `*.rca.json`. Both refuse to overwrite an existing file. The label file contains injector ground truth and must be used only later by the evaluator after predictions are saved. See [dataset schema](docs/DATASET_SCHEMA.md) and [RCA methodology](docs/RCA_METHODOLOGY.md). No ranking accuracy has been measured yet.
 
 The bounded workload accepts at most 100 orders and concurrency 5. Before writing, it checks D: free space, the 100 MiB SQLite cap, 25 MiB maximum per-run output, the 250 MiB combined outputs cap, and the 3 GiB aggregate project ceiling. Existing output files are never overwritten or deleted. Runtime files are written below `outputs/` on D:.
 

@@ -1,11 +1,14 @@
 """PowerShell-friendly command line for the healthy Block 1 flow."""
 
 import argparse
+from pathlib import Path
 
 import uvicorn
 
+from .dataset import export_case
 from .db import connect
 from .faults import FaultConfig, FaultScenario
+from .rca import save_prediction
 from .router import drain_outbox
 from .settings import DATABASE_PATH
 from .worker import drain_work, process_one, request_manual_replay
@@ -45,6 +48,12 @@ def main() -> int:
     replay.add_argument("--message-id", required=True)
     replay.add_argument("--operator", required=True)
     replay.add_argument("--reason", required=True)
+    dataset = commands.add_parser(
+        "dataset", help="export one completed experiment as label-isolated cases"
+    )
+    dataset.add_argument("--experiment-id", required=True)
+    rca = commands.add_parser("rca", help="rank components from a feature JSONL file")
+    rca.add_argument("--features", required=True)
     args = parser.parse_args()
 
     if args.command == "init":
@@ -85,6 +94,14 @@ def main() -> int:
         )
         result = process_one(message_id=args.message_id)
         print(f"Replay request {replay_id}: {result}")
+    elif args.command == "dataset":
+        paths = export_case(args.experiment_id)
+        print("Exported feature, label and CSV files:")
+        for path in paths:
+            print(path)
+    elif args.command == "rca":
+        path = save_prediction(Path(args.features))
+        print(f"RCA prediction: {path}")
     return 0
 
 

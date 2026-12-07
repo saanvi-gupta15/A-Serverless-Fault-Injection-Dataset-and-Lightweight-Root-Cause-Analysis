@@ -1,6 +1,6 @@
 # Evaluation Results
 
-**Status:** No RCA evaluation has been run. RCA and evaluation belong to Block 4 after dataset/RCA implementation.
+**Status:** No RCA accuracy evaluation has been run. Block 3 implemented dataset export and a provisional ranker; baseline comparison and research-style evaluation belong to Block 4.
 
 | Method | Cases | Top-1 | Top-3 | MRR | Fault identification | Notes |
 |---|---:|---:|---:|---:|---:|---|

@@ -86,7 +86,7 @@ Worker command idempotency uses message_id. Subscriber dedup uses (subscriber_id
 
 1. Accept O-42; commit its order row and command M-42.
 2. Worker leases M-42 and increments work_attempt.
-3. Worker commits O-42=SHIPPED, processed-work(M-42), and outbox E-42.
+3. Worker commits O-42=PROCESSED, processed-work(M-42), and outbox E-42.
 4. Worker crashes before ack. Lease expiry redelivers M-42 and increments the same counter.
 5. New worker sees processed-work(M-42), skips the order effect, and acknowledges.
 6. Router dispatches E-42. A remote send followed by crash before PUBLISHED may duplicate it.
@@ -116,3 +116,13 @@ One-shot transient injection is the default so a retry can demonstrate recovery.
 Each run summary and persisted experiment separates healthy and injected mode. Request, trace, span, parent-span, message, event, order and experiment IDs cross the same boundaries as in Block 1; fault scenario and target are explicit fields. JSON logs include outcome, queue wait and operation duration. SQLite aggregates count attempts/retries/fault outcomes and retain queue-depth, queue-wait, worker-time, cold-start and event-publish measures. Ground-truth scenario metadata remains in experiment configuration for later dataset separation; no RCA ranker is present in Block 2.
 
 Fault retries and local queue states are observable in `work_attempts`. Permanent failures are quarantined; exhausted transient failures enter the existing DLQ state. Manual replay uses a separate audit and attempt kind and never resets `attempt_count`.
+
+## 10. Block 3 case and diagnosis flow
+
+1. A read-only exporter selects one completed experiment's order, work, outbox, attempt, metric and retained log observations by experiment ID.
+2. It writes a strictly allowlisted `case-1` feature JSONL file and a separate injector-ground-truth label JSONL file. The label-free CSV is a compact index. Hidden scenario, target, mode, configuration and free-form log detail do not enter features.
+3. Persisted order→message and worker→event handoffs contribute explicit IDs. The graph builder joins these to matching spans; it never infers an asynchronous edge from timestamps alone.
+4. The RCA command opens only the feature JSONL, ranks a fixed operational-stage component set and saves explanations plus the observed graph in a new prediction file.
+5. Block 4 will join predictions to labels only after predictions have been saved. Missing/rotated telemetry is disclosed as an evidence gap; no missing span is invented.
+
+Each export and prediction is measured and storage-preflighted before writing. A repeated filename is rejected, and no existing output is deleted.

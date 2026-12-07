@@ -60,3 +60,24 @@ Faults are controlled local simulations, not AWS implementations. Labelled datas
 ### Block 2 retained artifacts and storage
 
 At final Block 2 measurement, the entire approved D: project footprint was 194.62 MiB, with 48.79 GiB free on D:. The `outputs/` directory measured 0.14 MiB and contains the pre-existing Block 1 artifacts plus three unique experiment summaries; no output was replaced or removed. A 106,496-byte database copy used for migration verification remains in `.tmp` and is included in the total.
+
+## 2026-12-07 — Block 3 dataset and RCA
+
+### Implemented
+
+- `case-1` read-only export from completed experiments into separate label-free feature JSONL, injector-ground-truth label JSONL and label-free CSV index. Strict allowlists exclude hidden scenario/target/mode/configuration and free-form log detail. Earlier fault-target-named logs are excluded with an evidence-gap warning; current failure logs/metrics identify the operational stage that raised the error using a name distinct from the hidden target.
+- Standard-library execution graph with observed span, work-message and outbox-event nodes. Async edges require persisted `message_id` or `event_id` evidence.
+- Deterministic operational-stage component-ranking heuristic with score terms, evidence text, missing-evidence/tie disclosure and abstention for a case with no observed incident.
+- PowerShell-friendly `dataset` and `rca` CLI commands. Both preflight storage, cap output at 25 MiB per operation, create files exclusively and never clean up previous results. No new dependencies or AWS resources were added.
+
+### Verified
+
+- Full Pytest suite: 36 passed. Ruff: all checks passed. The new stage-ranking test covers each of the six injected scenarios on a one-order local case; this is functional verification, not an accuracy estimate.
+- One existing timeout experiment exported a 6,229-byte feature JSONL, 184-byte label JSONL and 115-byte CSV. Its 3,414-byte RCA result had eight explicit graph edges and ranked `order-worker` first with score 8, citing two observed failed attempts. Two older logs with injector-derived component names were excluded and disclosed.
+- One existing healthy experiment exported a 5,708-byte feature JSONL, 142-byte label JSONL and 115-byte CSV. Its 2,872-byte RCA result had eight edges and returned `no-observed-incident` with no evidence gaps.
+- A new one-order downstream-5xx CLI run (seed 73) exported a 4,107-byte feature file, 203-byte label, 115-byte CSV and 2,829-byte prediction. The prediction ranked `payment-dependency` first with score 4.1, citing one failed attempt and one explicit handoff edge. Its graph had five edges and no evidence gaps. This single synthetic check is not an accuracy estimate.
+- After these small retained outputs and the final targeted check, the aggregate project footprint was 195.10 MiB, `outputs/` was 0.17 MiB, and D: had 48.78 GiB free. Test artifacts stayed on D:; no application output was overwritten or deleted.
+
+### Open limitations
+
+The ranker's weights have not been calibrated or evaluated against baselines. Synthetic failure logs identify the stage where an error was raised, which may make this benchmark easier than real incident diagnosis. Some Block 2 logs already used injector-derived component names and are filtered, reducing graph completeness for those older cases. JSON log rotation can remove spans; the exporter reports this but cannot reconstruct missing records. A crash during the three-file direct export can leave partial files requiring inspection. Block 4 must measure per-fault ranking and classification on independent cases with predictions sealed before reading labels. No research novelty or improved accuracy is claimed.

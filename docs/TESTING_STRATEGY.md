@@ -1,6 +1,6 @@
 # Testing Strategy
 
-**Status:** Block 1 and Block 2 automated verification implemented; future RCA/dataset/evaluation checks remain planned
+**Status:** Blocks 1–3 automated verification implemented; baseline/evaluation checks remain planned
 
 | Layer | Checks | Small evidence |
 |---|---|---|
@@ -43,3 +43,7 @@ A real, bounded local CLI timeout run used three orders with seed 41. It recorde
 
 The separate Block 1 HTTP/API smoke check and healthy control are recorded in `IMPLEMENTATION_LOG.md`. Full AWS equivalence, simultaneous faults, dataset leakage prevention, RCA evaluation and per-fault ranking measurements remain future verification.
 A paired real CLI check also ran a 2-order healthy control and a 2-order timeout treatment with the same seed. The control recorded 2 attempts, 2 acknowledgements and no retries; the timeout treatment recorded 4 attempts, 2 retry schedules, 2 acknowledgements and 2 published events. The fault treatment's worker processing-time sum included the simulated timeout attempts. Each summary has its own experiment ID and explicit mode.
+
+## Block 3 verification (2026-12-07)
+
+The full suite now has 36 passing tests and Ruff passes. New tests cover separate label/feature files, recursive hidden-key rejection, explicit async handoff IDs, removal of async edges when handoffs are absent, deterministic ranking, healthy-case abstention, exclusive no-overwrite outputs, missing-log disclosure, storage-preflight rejection before an export directory is created, and observed-stage ranking for all six injected scenarios. Small CLI checks exported one previously completed healthy case, one older timeout case and one new downstream-5xx case, then saved their predictions. The healthy case abstained; the old timeout case fell back to `order-worker` because two legacy target-derived logs were excluded; the new downstream-5xx case ranked `payment-dependency` first from an observed failure and handoff. These are functionality checks, **not** an accuracy estimate. Baseline and per-fault evaluation remain Block 4.
