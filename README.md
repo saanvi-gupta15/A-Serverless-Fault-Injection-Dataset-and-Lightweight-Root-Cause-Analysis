@@ -5,6 +5,8 @@ Reproducible local fault-injection harness, labelled telemetry dataset and root-
 
 ## Run on Windows PowerShell
 
+This checkout already has one approved CPython 3.14.10 runtime and one `.venv` on D:. Reuse them on this laptop; do not create a second environment. Run the commands below from this project folder. If PowerShell blocks activation, call `.\.venv\Scripts\python.exe` directly in place of `python` and `.\.venv\Scripts\ruff.exe` in place of `ruff`.
+
 ```powershell
 Set-Location 'D:\Serverless-Fault-Injection-RCA\serverless-rca'
 & .\.venv\Scripts\Activate.ps1
@@ -19,7 +21,7 @@ To export and investigate one completed run, find its `experiment_id` in its `ou
 
 ```powershell
 python -m serverless_rca dataset --experiment-id 'exp-...'
-python -m serverless_rca rca --features 'D:\Serverless-Fault-Injection-RCA\serverless-rca\outputs\exp-....features.jsonl'
+python -m serverless_rca rca --features 'D:\Serverless-Fault-Injection-RCA\serverless-rca\outputs\exp-<actual-id>.features.jsonl'
 ```
 
 The dataset command creates separate `*.features.jsonl`, `*.labels.jsonl`, and label-free `*.features.csv` files. The RCA command reads **only** the feature JSONL and saves an explanation plus graph in `*.rca.json`. Both refuse to overwrite an existing file. The label file contains injector ground truth and is opened by the evaluator only after predictions are saved. See [dataset schema](docs/DATASET_SCHEMA.md), [RCA methodology](docs/RCA_METHODOLOGY.md) and [measured local results](docs/EVALUATION_RESULTS.md).
@@ -33,6 +35,26 @@ To repeat the bounded Block 4 demonstration with three unused seeds (21 cases, t
 The script checks a batch storage allowance before running, then each workload, export and evaluation performs its own preflight. It prints case IDs and produces a sealed prediction JSONL, report JSON, CSV summary and SVG chart under `outputs/`. It adds no packages or AWS resources and never overwrites earlier results. The code supports at most three seeds per script invocation. The committed [representative report](docs/samples/block4_confirmation_report.json) and [chart](docs/samples/block4_confirmation_chart.svg) come from an actual fresh-seed local run; see the evaluation document for its exploratory predecessor and limitations.
 
 The bounded workload accepts at most 100 orders and concurrency 5. Before writing, it checks D: free space, the 100 MiB SQLite cap, 25 MiB maximum per-run output, the 250 MiB combined outputs cap, and the 3 GiB aggregate project ceiling. Existing output files are never overwritten or deleted. Runtime files are written below `outputs/` on D:.
+
+### Fresh clone on another Windows computer
+
+The committed repository does not include the Python runtime, `.venv`, caches, database, logs or experiment outputs. Use one existing **CPython 3.14.10 x64** installation, or separately review and install it if absent. Before installing packages, check the chosen drive's free space and the projected runtime, environment, pip download/extraction and cache footprint. The current laptop's retained project footprint is about 195 MiB; allow at least 500 MiB peak setup headroom and keep the approved 2 GiB preferred, 2.5 GiB setup stop and 3 GiB absolute limits. A different computer needs its own measured preflight. `requirements.txt` pins the 20 approved direct and transitive packages; no OpenTelemetry or optional Uvicorn extras are required.
+
+From a clone on an approved drive, set project-managed temporary and cache paths *inside that clone* before creating the single environment. The following is a template; review the resolved `$project` path and available space before running it. Windows itself may still make small managed writes on C:.
+
+```powershell
+$project = (Resolve-Path .).Path
+$env:TEMP = Join-Path $project '.tmp'
+$env:TMP = $env:TEMP
+$env:PIP_CACHE_DIR = Join-Path $project '.cache\pip'
+New-Item -ItemType Directory -Force -Path $env:TEMP, $env:PIP_CACHE_DIR | Out-Null
+& '<existing-approved-python-3.14.10-path>' -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install --no-cache-dir -r requirements.txt
+& .\.venv\Scripts\python.exe -m pip check
+& .\.venv\Scripts\python.exe -m pytest -p no:cacheprovider
+```
+
+The template creates the environment only for a **fresh clone**; do not run it in this prepared D: checkout. `.tmp` holds temporary downloads/extraction; `--no-cache-dir` avoids a second retained wheel cache. The project storage preflight covers experiments and exports after setup. Package installation needs its own manual peak-space check before starting.
 
 Omitting `--fault` creates a healthy control. `--fault` accepts one scenario from `throttling`, `timeout`, `cold-start-storm`, `downstream-5xx`, `iam-denial`, or `poison-message`. Transient scenarios fail once per message and recover on retry by default; `--persistent` repeats transient faults to exercise the three-attempt DLQ path. IAM denial and malformed poison commands are permanent and quarantined. Cold starts add delay and only retry if the configured delay exceeds the deadline. Experiment summaries record mode, seed, scenario, target, retry outcomes and aggregate metrics. These components simulate selected local behaviors; none are AWS services.
 
@@ -50,4 +72,10 @@ To expose the request API separately, run `python -m serverless_rca serve` and u
 
 The FastAPI endpoint accepts and validates an order, then writes the order row and work command in one SQLite transaction. A worker leases the command, records its effect and an outbox event, and acknowledges only after those local effects are durable. The event router delivers an event to a local subscriber, which stores a deduplication key with its effect. JSON logs include request, trace, span, message, event and order identifiers. These components model selected AWS concepts and do not reproduce AWS service guarantees.
 
-See [docs/LEARNING_NOTES.md](docs/LEARNING_NOTES.md) for beginner-oriented concept explanations and [docs/IMPLEMENTATION_LOG.md](docs/IMPLEMENTATION_LOG.md) for what is implemented and verified. Generated logs, database files and run summaries are ignored by Git. Cleanup is manual and must be reviewed before deletion.
+See [learning notes](docs/LEARNING_NOTES.md) for beginner-oriented concept explanations, the [implementation log](docs/IMPLEMENTATION_LOG.md) for measured verification, and the [final review](docs/FINAL_REVIEW.md) for the requirements evidence and limits. Generated logs, database files and run summaries are ignored by Git. Cleanup is manual and must be reviewed before deletion.
+
+## Five-minute investigation and safe cleanup
+
+Run a two-order healthy control, then a two-order `downstream-5xx` case with the same seed. Export each case and run RCA on each feature JSONL. The healthy case should abstain; the injected case should explain its ranked stage using observed logs, attempts, timing and graph handoffs. Compare the separate label **only after** reading the prediction, and inspect the corresponding experiment summary and [evaluation results](docs/EVALUATION_RESULTS.md). The local fault is a controlled simulation, so its diagnostic signal is cleaner than a production incident.
+
+For storage review, `python -m serverless_rca cleanup --file 'exp-<actual-id>.features.csv'` previews **one** regenerable output file, its exact byte count and SHA-256 without deleting anything. The CLI accepts only selected feature, RCA or chart files under the approved outputs folder; it protects the database, logs, labels, predictions and evaluation reports. Actual deletion additionally needs `--execute --confirm-sha256 <preview-hash>` and the operator's explicit approval. No cleanup runs automatically, and no existing project output has been deleted for this handoff.

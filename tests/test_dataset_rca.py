@@ -1,6 +1,7 @@
 """Block 3: label isolation, explicit async evidence, bounded exports, ranking."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,14 @@ def test_feature_label_separation_and_no_overwrite(local_database: Path, tmp_pat
     )
     assert label["fault_scenario"] == "iam-denial"
     assert label["fault_target"] == "worker.order:process"
+    assert label["label_schema_version"] == "ground-truth-2"
+    assert label["seed"] == 17
+    assert label["injection_timing_available"] is True
+    assert len(label["injection_intervals"]) == 1
+    interval = label["injection_intervals"][0]
+    assert datetime.fromisoformat(interval["started_at"]) <= datetime.fromisoformat(
+        interval["completed_at"]
+    )
     assert "fault_target" not in json.dumps(feature)
     assert "fault_scenario" not in json.dumps(feature)
     assert "fault_config" not in json.dumps(feature)
@@ -100,6 +109,7 @@ def test_ranker_is_deterministic_and_blind(local_database: Path, tmp_path: Path)
 def test_healthy_abstention_and_recursive_label_rejection(local_database: Path):
     _, (feature, label) = _case(local_database)
     assert label["fault_scenario"] is None
+    assert label["injection_intervals"] == []
     assert rank_components(feature)["status"] == "no-observed-incident"
     feature["handoffs"][0]["fault_scenario"] = "hidden"
     with pytest.raises(ValueError, match="hidden injector label"):
@@ -107,6 +117,24 @@ def test_healthy_abstention_and_recursive_label_rejection(local_database: Path):
     del feature["handoffs"][0]["fault_scenario"]
     feature["handoffs"][0]["kind"] = "outbox-event"
     with pytest.raises(ValueError, match="invalid handoff record"):
+        validate_case(feature)
+
+
+def test_case_validation_rejects_broken_joins_and_time(local_database: Path):
+    _, (feature, _) = _case(local_database)
+    feature["work_messages"][0]["order_id"] = "ord-unknown"
+    with pytest.raises(ValueError, match="unknown order"):
+        validate_case(feature)
+    feature["work_messages"][0]["order_id"] = feature["orders"][0]["order_id"]
+    second_order = dict(feature["orders"][0])
+    second_order["order_id"] = "ord-other"
+    feature["orders"].append(second_order)
+    feature["handoffs"][0]["order_id"] = "ord-other"
+    with pytest.raises(ValueError, match="association is inconsistent"):
+        validate_case(feature)
+    feature["handoffs"][0]["order_id"] = feature["orders"][0]["order_id"]
+    feature["logs"][0]["timestamp"] = "not-a-timestamp"
+    with pytest.raises(ValueError, match="invalid log timestamp"):
         validate_case(feature)
 
 
@@ -126,6 +154,8 @@ def test_six_faults_rank_observed_stage(
 ):
     _, (feature, label) = _case(local_database, fault=FaultConfig(scenario=scenario, seed=17))
     assert label["root_component"] == expected_component
+    assert label["injection_timing_available"] is True
+    assert len(label["injection_intervals"]) == 1
     assert rank_components(feature)["ranking"][0]["component"] == expected_component
     assert label["fault_target"] not in json.dumps(feature)
 

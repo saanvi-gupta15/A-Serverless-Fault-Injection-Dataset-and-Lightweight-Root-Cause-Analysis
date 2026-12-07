@@ -18,6 +18,11 @@ WORK_LEASE_SECONDS = 30
 MAX_AUTOMATIC_ATTEMPTS = 3
 
 
+def _injection_timestamp() -> str:
+    """Use finer resolution than general logs for short local injections."""
+    return datetime.now(UTC).isoformat(timespec="microseconds")
+
+
 def _time_after(milliseconds: int) -> str:
     return (datetime.now(UTC) + timedelta(milliseconds=milliseconds)).isoformat(
         timespec="milliseconds"
@@ -190,6 +195,8 @@ def _finish_failure(
     seed: int,
     detail: str | None = None,
     duration_ms: float | None = None,
+    injection_started_at: str | None = None,
+    injection_completed_at: str | None = None,
 ) -> dict[str, object]:
     now = utc_now()
     kind = str(message["attempt_kind"])
@@ -233,7 +240,8 @@ def _finish_failure(
             )
             connection.execute(
                 "UPDATE work_attempts SET completed_at=?, outcome=?, failure_category=?, "
-                "fault_scenario=?, retry_delay_ms=?, detail_json=? WHERE message_id=? "
+                "fault_scenario=?, retry_delay_ms=?, detail_json=?, "
+                "injection_started_at=?, injection_completed_at=? WHERE message_id=? "
                 "AND attempt_kind=? AND attempt_number=?",
                 (
                     now,
@@ -242,6 +250,8 @@ def _finish_failure(
                     message["fault_scenario"],
                     retry_ms,
                     json.dumps({"message": str(failure), "detail": detail}, separators=(",", ":")),
+                    injection_started_at,
+                    injection_completed_at,
                     message["message_id"],
                     kind,
                     attempt,
@@ -346,11 +356,25 @@ def process_one(
         connection.close()
 
     observation: dict[str, object] = {"worker_state": "warm", "initialization_ms": 0}
+    injection_started_at: str | None = None
+    injection_completed_at: str | None = None
     if not processed:
+        injection_start = _injection_timestamp()
         try:
             observation = injector.before_order_effect(message)
+            if observation.get("injected"):
+                injection_started_at, injection_completed_at = (
+                    injection_start, _injection_timestamp()
+                )
         except SimulatedFailure as failure:
-            return _finish_failure(message, failure, seed=seed, duration_ms=elapsed_ms(started))
+            return _finish_failure(
+                message,
+                failure,
+                seed=seed,
+                duration_ms=elapsed_ms(started),
+                injection_started_at=injection_start,
+                injection_completed_at=_injection_timestamp(),
+            )
         except Exception as exc:
             return _finish_failure(
                 message,
@@ -420,11 +444,14 @@ def process_one(
                 ),
             )
             connection.execute(
-                "UPDATE work_attempts SET completed_at=?, outcome=? WHERE message_id=? "
+                "UPDATE work_attempts SET completed_at=?, outcome=?, "
+                "injection_started_at=?, injection_completed_at=? WHERE message_id=? "
                 "AND attempt_kind=? AND attempt_number=?",
                 (
                     now,
                     "DUPLICATE_SKIPPED" if processed else "ACKNOWLEDGED",
+                    injection_started_at,
+                    injection_completed_at,
                     message["message_id"],
                     message["attempt_kind"],
                     message["attempt_number"],

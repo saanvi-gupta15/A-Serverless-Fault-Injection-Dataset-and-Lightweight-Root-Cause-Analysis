@@ -9,6 +9,7 @@ import io
 import json
 import math
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 from .settings import DATABASE_PATH, LOG_PATH, MAX_RUN_OUTPUT_BYTES, OUTPUTS_DIR
@@ -94,7 +95,8 @@ def build_case(
     try:
         experiment = connection.execute(
             "SELECT experiment_id, seed, mode, fault_scenario, fault_target, "
-            "config_json, outcome FROM experiments WHERE experiment_id=?",
+            "config_json, started_at, completed_at, outcome "
+            "FROM experiments WHERE experiment_id=?",
             (experiment_id,),
         ).fetchone()
         if experiment is None:
@@ -133,6 +135,21 @@ def build_case(
             "SELECT component, metric_name, value, unit FROM experiment_metrics "
             "WHERE experiment_id=? ORDER BY component, metric_name",
             experiment_id,
+        )
+        attempt_columns = {row[1] for row in connection.execute("PRAGMA table_info(work_attempts)")}
+        intervals = (
+            _rows(
+                connection,
+                "SELECT a.message_id, a.attempt_kind, a.attempt_number, "
+                "a.injection_started_at AS started_at, "
+                "a.injection_completed_at AS completed_at FROM work_attempts a "
+                "JOIN work_messages w ON w.message_id=a.message_id "
+                "WHERE w.experiment_id=? AND a.injection_started_at IS NOT NULL "
+                "ORDER BY a.message_id, a.attempt_kind, a.attempt_number",
+                experiment_id,
+            )
+            if {"injection_started_at", "injection_completed_at"} <= attempt_columns
+            else []
         )
     finally:
         connection.close()
@@ -187,10 +204,35 @@ def build_case(
     }
     label = {
         "schema_version": SCHEMA_VERSION,
+        "label_schema_version": "ground-truth-2",
         "case_id": experiment_id,
+        "seed": experiment["seed"],
+        "injector_config": config,
+        "experiment_started_at": experiment["started_at"],
+        "experiment_completed_at": experiment["completed_at"],
+        "injection_intervals": intervals,
+        "injection_timing_available": bool(intervals) or experiment["mode"] == "healthy",
         "fault_scenario": experiment["fault_scenario"],
         "fault_target": experiment["fault_target"],
         "root_component": COMPONENT_FROM_TARGET.get(experiment["fault_target"]),
+        "affected_components": (
+            [COMPONENT_FROM_TARGET[experiment["fault_target"]]]
+            if experiment["fault_target"] in COMPONENT_FROM_TARGET
+            else []
+        ),
+        "observed_symptoms": sorted(
+            {str(row["failure_category"]) for row in attempts if row["failure_category"]}
+            | (
+                {"initialization_delay"}
+                if any(
+                    row["component"] == "worker-initialization"
+                    and row["metric_name"] == "initialization_delay_ms_sum"
+                    and row["value"] > 0
+                    for row in observed_metrics
+                )
+                else set()
+            )
+        ),
         "mode": experiment["mode"],
     }
     validate_case(feature)
@@ -231,6 +273,16 @@ def validate_case(feature: dict[str, object]) -> None:
             raise ValueError(f"{key} must be a list")
     if not isinstance(feature["evidence_gaps"], list):
         raise ValueError("evidence_gaps must be a list")
+    if any(not isinstance(gap, str) for gap in feature["evidence_gaps"]):
+        raise ValueError("evidence gaps must be text")
+    workload = feature["workload"]
+    if set(workload) != {"count", "concurrency"} or not (
+        isinstance(workload["count"], int)
+        and 1 <= workload["count"] <= 100
+        and isinstance(workload["concurrency"], int)
+        and 1 <= workload["concurrency"] <= 5
+    ):
+        raise ValueError("invalid bounded workload configuration")
 
     def reject_hidden(value: object) -> None:
         if isinstance(value, dict):
@@ -256,6 +308,16 @@ def validate_case(feature: dict[str, object]) -> None:
             or record["component"] not in OBSERVED_COMPONENTS
         ):
             raise ValueError("unapproved log field or component")
+        try:
+            datetime.fromisoformat(record["timestamp"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("invalid log timestamp") from exc
+        for timing in ("duration_ms", "queue_wait_ms"):
+            value = record[timing]
+            if value is not None and (
+                not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0
+            ):
+                raise ValueError("invalid log timing")
     for record in feature["metrics"]:
         if (
             not isinstance(record, dict)
@@ -308,6 +370,34 @@ def validate_case(feature: dict[str, object]) -> None:
             raise ValueError("invalid handoff kind")
         if set(handoff) != expected_fields[handoff["kind"]]:
             raise ValueError("invalid handoff record")
+    order_ids = {record["order_id"] for record in feature["orders"]}
+    message_order = {
+        record["message_id"]: record["order_id"] for record in feature["work_messages"]
+    }
+    event_order = {
+        record["event_id"]: record["order_id"] for record in feature["outbox_events"]
+    }
+    message_ids = set(message_order)
+    event_ids = set(event_order)
+    if len(order_ids) != len(feature["orders"]) or len(message_ids) != len(
+        feature["work_messages"]
+    ):
+        raise ValueError("duplicate order or work message ID")
+    if len(event_ids) != len(feature["outbox_events"]):
+        raise ValueError("duplicate outbox event ID")
+    if any(record["order_id"] not in order_ids for record in feature["work_messages"]):
+        raise ValueError("work message references unknown order")
+    if any(record["order_id"] not in order_ids for record in feature["outbox_events"]):
+        raise ValueError("outbox event references unknown order")
+    if any(record["message_id"] not in message_ids for record in feature["attempts"]):
+        raise ValueError("attempt references unknown message")
+    for handoff in feature["handoffs"]:
+        if message_order.get(handoff["message_id"]) != handoff["order_id"]:
+            raise ValueError("handoff order/message association is inconsistent")
+        if handoff["kind"] == "outbox-event" and (
+            event_order.get(handoff["event_id"]) != handoff["order_id"]
+        ):
+            raise ValueError("handoff order/event association is inconsistent")
 
 
 def export_case(

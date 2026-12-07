@@ -93,6 +93,8 @@ CREATE TABLE IF NOT EXISTS work_attempts (
     fault_scenario TEXT,
     retry_delay_ms INTEGER,
     detail_json TEXT,
+    injection_started_at TEXT,
+    injection_completed_at TEXT,
     PRIMARY KEY(message_id, attempt_kind, attempt_number)
 );
 CREATE TABLE IF NOT EXISTS experiment_metrics (
@@ -151,6 +153,10 @@ def connect(path: Path) -> sqlite3.Connection:
     columns = {row[1] for row in connection.execute("PRAGMA table_info(outbox_events)").fetchall()}
     if "experiment_id" not in columns:
         connection.execute("ALTER TABLE outbox_events ADD COLUMN experiment_id TEXT")
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(work_attempts)")}
+    for name in ("injection_started_at", "injection_completed_at"):
+        if name not in columns:
+            connection.execute(f"ALTER TABLE work_attempts ADD COLUMN {name} TEXT")
     connection.execute(
         "CREATE INDEX IF NOT EXISTS idx_work_ready "
         "ON work_messages(status, available_at, created_at)"

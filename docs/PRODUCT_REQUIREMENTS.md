@@ -1,7 +1,7 @@
 # Product Requirements Document
 
 **Project:** A Serverless Fault-Injection Dataset and Lightweight Root-Cause Analysis
-**Status:** Approved baseline; Block 1 implementation underway
+**Status:** Approved baseline; Blocks 1–4 implemented, final review in progress
 **Version:** 0.4
 **Date:** 2026-12-04
 **Product owner:** Student project author
@@ -201,8 +201,8 @@ The initial product is accepted when:
 - Simulated timing is sensitive to Windows scheduling and host load.
 - RCAEval setup or datasets may exceed budget; adaptations can reduce comparability and must be disclosed.
 - Synthetic workloads may create unrealistically clean labels or narrow failure distributions.
-- Architecture must define bounded retry count, retry delays, duplicate-message/idempotency behavior, poison-message handling, dead-letter handling, and recovery for transient and permanent failures.
-- Git push access is unverified; a credential-helper launch error occurred during discovery. Resolve through normal local GitHub authentication before a future push; never request secrets in chat.
+- Bounded retries, idempotency, poison-message handling, dead-letter handling and recovery are defined by the approved local architecture; their behavior still differs from managed AWS services.
+- GitHub pushes for the completed development blocks have been verified. Future pushes must still avoid force-pushes and history rewrites.
 - Exact project deadline remains pending.
 
 ## 15. Assumptions and Dependencies
@@ -211,10 +211,10 @@ The initial product is accepted when:
 - Order processing is an acceptable domain as long as it supports the original conceptual architecture and all six faults.
 - Initial experiments use healthy controls and one injected fault at a time; simultaneous faults are a future extension.
 - CLI and generated charts are acceptable initial interaction modes; a dashboard is a future extension.
-- The approved project location and eventual single environment are `D:\Serverless-Fault-Injection-RCA\serverless-rca`, subject to a fresh free-space check before setup. Do not write project-attributable files to another drive without explicit approval.
+- The approved project location and single environment are `D:\Serverless-Fault-Injection-RCA\serverless-rca`. Check free space before future setup or data-producing operations. Do not write project-attributable files to another drive without explicit approval.
 - Preferred aggregate footprint is at most 2 GiB; setup preflight stop is 2.5 GiB and absolute maximum is 3 GiB across all project-attributable storage. Configurable limits and preflight checks prevent over-budget writes.
-- The student will review and approve the Product Document before technical architecture design.
-- Before installs, provide a dependency shortlist with purpose, approximate footprint/location, and essential/optional status. Investigate lightweight RCA baseline adaptations first; do not install full RCAEval by default. No installation is approved by this document.
+- The student reviewed and approved this Product Document before architecture design, then approved the architecture and each implementation phase separately.
+- Before any future install, provide a dependency shortlist with purpose, approximate footprint/location, and essential/optional status. Full RCAEval was not installed; lightweight comparator adaptations are documented.
 
 ## 16. Future Scope
 
@@ -232,13 +232,12 @@ See [`GLOSSARY.md`](GLOSSARY.md) for terms including asynchronous hop, cold star
 
 ## Review Decisions
 
-Review status: this Version 0.2 draft incorporates the user's final clarifications and is awaiting explicit approval before architecture work.
+Review status: Version 0.4 is the approved product baseline. Blocks 1–4 have been implemented and measured locally; final handoff review is in progress. This administrative update does not change the approved product scope.
 
 Decisions still open:
 
 - Exact deadline and any academic rubric; the deadline may remain pending.
-- Whether to emphasize particular evaluation measures beyond component ranking, applicable fault identification/classification, and per-fault reporting.
-- During architecture review, compare alternatives and trade-offs for bounded retry counts/delays, duplicate-message handling, poison-message/dead-letter behavior, and recovery semantics before requesting approval.
+- Any external evaluation dataset or additional robustness protocol beyond the completed small synthetic study would require a separately scoped extension.
 
 Confirmed decisions: project location is `D:\Serverless-Fault-Injection-RCA\serverless-rca`; preferred total footprint is at most 2 GiB, setup preflight stops at 2.5 GiB, and the absolute maximum is 3 GiB. Storage projections include temporary downloads, extraction space, package-manager caches, and final files. Block 1 uses CPython 3.14.10 x64, FastAPI 0.140.0, Starlette 1.10.0, minimal Uvicorn, SQLite, Pytest and Ruff in the single approved environment.
 

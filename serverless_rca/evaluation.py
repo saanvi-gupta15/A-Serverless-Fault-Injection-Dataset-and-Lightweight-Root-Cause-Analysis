@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+from datetime import datetime
 from html import escape
 from pathlib import Path
 from time import perf_counter
@@ -146,15 +147,59 @@ def _load_label(path: Path, case_id: str) -> dict:
     label = json.loads(lines[0])
     if label.get("case_id") != case_id or label.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("label identity/schema mismatch")
-    if set(label) != {
+    legacy_fields = {
         "schema_version",
         "case_id",
         "fault_scenario",
         "fault_target",
         "root_component",
         "mode",
-    }:
+    }
+    extended_fields = legacy_fields | {
+        "label_schema_version",
+        "seed",
+        "injector_config",
+        "experiment_started_at",
+        "experiment_completed_at",
+        "injection_intervals",
+        "injection_timing_available",
+        "affected_components",
+        "observed_symptoms",
+    }
+    if set(label) not in (legacy_fields, extended_fields):
         raise ValueError("invalid label fields")
+    if set(label) == extended_fields and label["label_schema_version"] != "ground-truth-2":
+        raise ValueError("unsupported ground-truth label version")
+    if set(label) == extended_fields:
+        if (
+            not isinstance(label["seed"], int)
+            or not isinstance(label["injector_config"], dict)
+            or not isinstance(label["injection_intervals"], list)
+            or not isinstance(label["injection_timing_available"], bool)
+            or not isinstance(label["affected_components"], list)
+            or not isinstance(label["observed_symptoms"], list)
+        ):
+            raise ValueError("invalid extended ground truth")
+        try:
+            started = datetime.fromisoformat(label["experiment_started_at"])
+            completed = datetime.fromisoformat(label["experiment_completed_at"])
+            if started > completed:
+                raise ValueError("experiment timestamps out of order")
+            for interval in label["injection_intervals"]:
+                if set(interval) != {
+                    "message_id",
+                    "attempt_kind",
+                    "attempt_number",
+                    "started_at",
+                    "completed_at",
+                }:
+                    raise ValueError("invalid injection interval fields")
+                if datetime.fromisoformat(interval["started_at"]) > datetime.fromisoformat(
+                    interval["completed_at"]
+                ):
+                    raise ValueError("injection interval out of order")
+        except (TypeError, ValueError) as exc:
+            raise ValueError("invalid ground-truth timing") from exc
     return label
 
 

@@ -102,3 +102,25 @@ The ranker's weights have not been calibrated or evaluated against baselines. Sy
 ### Limits
 
 The single simulator exposes diagnostic error-stage logs, so perfect Top-1 on 18 new synthetic cases is not a production accuracy or generalization result. The score cap was revised after the exploratory run; it was then checked once on fresh seeds. The graph ablation did not change ranks. No exact RCAEval method was reproduced, and simultaneous faults, missing/noisy telemetry stress and AWS deployment remain future extensions. Retained outputs are not automatically deleted or overwritten.
+
+## 2026-12-07 — Finalization and handoff
+
+### Completed
+
+- Pushed the accepted Block 4 source, tests, documentation and three small representative evaluation samples to `main` at commit `953ae6870211042a1724649c70f67cee9f1282a0`. Runtime, environment, cache, temporary and raw output directories remain Git-ignored.
+- Added nullable per-attempt injection start/end columns by additive SQLite migration. New exports put actual injector-call intervals, seed, configuration and affected/symptom metadata in a separate `ground-truth-2` label; observed features remain `case-1` and label-free. Earlier six-field labels remain accepted by the evaluator.
+- Tightened feature checks for bounded workload settings, timestamps, finite nonnegative timings, unique record IDs and order/message/event associations.
+- Added a selected-file cleanup preview with exact size and SHA-256. Removal requires a separate `--execute --confirm-sha256` command for one allowlisted regenerable file. Existing project outputs were not deleted.
+- Expanded README fresh-clone/PowerShell instructions, learning notes, schema and testing documentation, and added `FINAL_REVIEW.md` with requirement evidence and honest resume boundaries. Corrected stale administrative status text in the approved PRD without changing scope.
+
+### Verification
+
+- Full suite: **44 passed in 135.91 seconds**. Ruff and `pip check` passed; `git diff --check` found no whitespace errors.
+- All **46** retained feature/label pairs, including old labels, validated with the current code. The cleanup CLI previewed an existing 115-byte CSV and its digest without removal.
+- Before live migration, a unique copy of the existing database was upgraded. Original row counts remained orders 98, work messages 98, outbox events 74 and work attempts 134; `PRAGMA foreign_key_check` returned zero violations. The copy remains in `.tmp`; no automatic cleanup occurred.
+- A new bounded one-order IAM-denial run exported a `ground-truth-2` label with an injection interval. Its feature file contained no injector configuration, interval, target or scenario. This functional smoke check is not an accuracy result.
+- Final measured D: project footprint: **198.56 MiB**, including `.runtime` 50.29 MiB, `.venv` 65.77 MiB, `.cache` 39.15 MiB, `.tmp` 41.62 MiB and `outputs` 1.02 MiB. D: free space: **48.78 GiB**. The preferred project limit remains 2 GiB; the absolute ceiling is 3 GiB.
+
+### Remaining limits
+
+The Block 4 evaluation predates the new interval labels and remains valid under its original label schema. New interval capture does not change the ranker or the reported evaluation numbers. Older experiments cannot reconstruct exact injection timing. The test suite and small synthetic study do not establish production/AWS accuracy, an improvement from graph scoring, or robustness to missing/noisy evidence. No AWS resources, extra packages or second environment were created.

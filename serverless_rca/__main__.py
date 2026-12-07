@@ -5,6 +5,7 @@ from pathlib import Path
 
 import uvicorn
 
+from .cleanup import preview_generated_file, remove_generated_file
 from .dataset import export_case
 from .db import connect
 from .evaluation import run_evaluation
@@ -59,6 +60,12 @@ def main() -> int:
         "evaluate", help="seal predictions, then score completed feature/label cases"
     )
     evaluation.add_argument("--case-id", action="append", required=True)
+    cleanup = commands.add_parser(
+        "cleanup", help="preview one selected generated file; deletion needs an exact digest"
+    )
+    cleanup.add_argument("--file", required=True, help="one generated filename under outputs")
+    cleanup.add_argument("--execute", action="store_true", help="delete only this reviewed file")
+    cleanup.add_argument("--confirm-sha256", help="SHA-256 shown by the prior preview")
     args = parser.parse_args()
 
     if args.command == "init":
@@ -112,6 +119,17 @@ def main() -> int:
         print("Sealed predictions, evaluation report, CSV and SVG chart:")
         for path in paths:
             print(path)
+    elif args.command == "cleanup":
+        if args.execute:
+            if not args.confirm_sha256:
+                raise ValueError("--execute requires --confirm-sha256 from a preview")
+            result = remove_generated_file(args.file, expected_sha256=args.confirm_sha256)
+            print(f"Removed exactly one reviewed generated file: {result}")
+        else:
+            if args.confirm_sha256:
+                raise ValueError("--confirm-sha256 requires --execute")
+            result = preview_generated_file(args.file)
+            print(f"Preview only; no file was deleted: {result}")
     return 0
 
 

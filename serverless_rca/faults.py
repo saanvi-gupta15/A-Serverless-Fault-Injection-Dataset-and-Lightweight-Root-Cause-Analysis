@@ -102,8 +102,8 @@ class FaultInjector:
                         observed_delay_ms=delay_ms,
                         source_component="worker-initialization",
                     )
-                return {"worker_state": "cold", "initialization_ms": delay_ms}
-            return {"worker_state": "warm", "initialization_ms": 0}
+                return {"worker_state": "cold", "initialization_ms": delay_ms, "injected": True}
+            return {"worker_state": "warm", "initialization_ms": 0, "injected": False}
 
         if scenario is FaultScenario.THROTTLING and self._active(attempt):
             raise SimulatedFailure(
@@ -111,7 +111,8 @@ class FaultInjector:
                 "simulated worker capacity rejection",
                 source_component="worker-admission",
             )
-        if scenario is FaultScenario.TIMEOUT and self._active(attempt):
+        injected = scenario is FaultScenario.TIMEOUT and self._active(attempt)
+        if injected:
             delay_ms = self.config.downstream_delay_ms
             time.sleep(delay_ms / 1000)
             if delay_ms >= self.config.deadline_ms:
@@ -150,4 +151,4 @@ class FaultInjector:
                     permanent=True,
                     source_component="command-validator",
                 )
-        return {"worker_state": "warm", "initialization_ms": 0}
+        return {"worker_state": "warm", "initialization_ms": 0, "injected": injected}
