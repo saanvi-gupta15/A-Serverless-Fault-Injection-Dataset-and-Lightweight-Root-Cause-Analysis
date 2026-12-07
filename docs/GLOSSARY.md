@@ -42,6 +42,11 @@ This glossary explains terms used in the Serverless Fault-Injection Dataset and 
 | 5xx error | An HTTP server-side error response. A simulated downstream dependency can return one in this project. |
 | Top-k accuracy | Fraction of cases where the true responsible component appears among the first k ranked components. |
 | Reciprocal rank | For one case, the reciprocal of the true component's rank; higher values reward placing it nearer the top. |
+| Mean reciprocal rank (MRR) | Average reciprocal rank across fault cases; an abstained or absent true component contributes zero. |
+| Ablation | A comparison that removes one part of a method while keeping the rest fixed, to test that part's contribution. |
+| Sealed prediction | A saved, label-free prediction written before ground truth is opened for scoring. A digest can identify the exact saved content. |
+| Healthy specificity | Fraction of healthy controls correctly treated as having no observed incident. |
+| Wilson interval | A binomial proportion interval useful for showing how uncertain a small Top-1 count is; it does not make cases from one simulator independent. |
 | Per-fault result | An evaluation result reported separately for each fault class so aggregate scores do not hide scenario-specific behavior. |
 | Storage preflight | A free-space and projected-write check before installation, experiment runs, or dataset generation. |
 | Storage footprint | Total project-attributable space: checkout, runtime, environment, dependencies, caches, temporary files, telemetry, datasets, and outputs. |

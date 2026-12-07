@@ -92,3 +92,14 @@ Transient one-shot faults demonstrate recovery; persistent mode demonstrates the
 | Graph | Standard-library nodes/edges with message/event-ID evidence | Keeps asynchronous relationships inspectable without NetworkX. Missing retained logs reduce graph completeness. |
 | RCA | Fixed operational-stage candidates and transparent capped heuristic | Deterministic explanations make failures debuggable. Stage-specific synthetic error records may simplify localization; weights, accuracy and fairness against baselines are still untested. |
 | Storage | In-memory assembly, byte measurement and existing preflight before exclusive writes | Fits the 25 MiB per-run, 250 MiB outputs and 3 GiB project caps without new dependencies; no automatic cleanup. |
+
+## Block 4 implementation choices
+
+| Area | Implemented choice | Reason and limitation |
+|---|---|---|
+| Comparators | Error-count, latency-only, graph-neighborhood and seeded-random; same case features and ten candidates as proposed | Simple, inspectable local baselines. They are not RCAEval algorithm reproductions and must not be compared numerically with its published results. |
+| Ablation | Proposed score without the graph-support term | Tests whether that term changes ranks. It tied the full score on the fresh-seed local cases, so no graph ranking benefit is claimed. |
+| Metric protocol | Fault cases only for Top-1/Top-3/MRR; healthy controls for specificity; each of six faults reported separately | Avoids inflating component-ranking scores with healthy abstentions. Wilson intervals are descriptive only for one simulator. |
+| Label boundary | Persist and flush label-free predictions before reading ground-truth files; include prediction SHA-256 in report | Makes the scoring order auditable. An invalid label after sealing leaves a prediction file for inspection rather than silent deletion. |
+| Exploratory correction | Reduce queue-wait score cap from 2.0 to 1.0 after the first run exposed a cold-start miss; test on new seeds | Queue wait is an indirect symptom inflated by sequential local processing. The first run remains documented as exploratory, not reused as independent confirmation. |
+| Chart | Small standard-library SVG | Gives a shareable visual without Matplotlib/Pandas or another environment. |

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="454" viewBox="0 0 760 454">
+<rect width="100%" height="100%" fill="white"/>
+<text x="20" y="30" font-size="18" font-family="sans-serif">RCA component ranking: Top-1 and Top-3</text>
+<text x="20" y="50" font-size="12" font-family="sans-serif">18 synthetic fault cases; same candidates and features</text>
+<text x="20" y="90" font-size="13" font-family="sans-serif">proposed</text>
+<rect x="190" y="76" width="440" height="16" fill="#2166ac"/>
+<text x="640" y="89" font-size="11" font-family="sans-serif">top1 1.00</text>
+<rect x="190" y="97" width="440" height="16" fill="#4daf4a"/>
+<text x="640" y="110" font-size="11" font-family="sans-serif">top3 1.00</text>
+<text x="20" y="154" font-size="13" font-family="sans-serif">proposed-no-graph</text>
+<rect x="190" y="140" width="440" height="16" fill="#2166ac"/>
+<text x="640" y="153" font-size="11" font-family="sans-serif">top1 1.00</text>
+<rect x="190" y="161" width="440" height="16" fill="#4daf4a"/>
+<text x="640" y="174" font-size="11" font-family="sans-serif">top3 1.00</text>
+<text x="20" y="218" font-size="13" font-family="sans-serif">error-count</text>
+<rect x="190" y="204" width="366" height="16" fill="#2166ac"/>
+<text x="566" y="217" font-size="11" font-family="sans-serif">top1 0.83</text>
+<rect x="190" y="225" width="366" height="16" fill="#4daf4a"/>
+<text x="566" y="238" font-size="11" font-family="sans-serif">top3 0.83</text>
+<text x="20" y="282" font-size="13" font-family="sans-serif">latency-only</text>
+<rect x="190" y="268" width="0" height="16" fill="#2166ac"/>
+<text x="200" y="281" font-size="11" font-family="sans-serif">top1 0.00</text>
+<rect x="190" y="289" width="293" height="16" fill="#4daf4a"/>
+<text x="493" y="302" font-size="11" font-family="sans-serif">top3 0.67</text>
+<text x="20" y="346" font-size="13" font-family="sans-serif">graph-neighborhood</text>
+<rect x="190" y="332" width="366" height="16" fill="#2166ac"/>
+<text x="566" y="345" font-size="11" font-family="sans-serif">top1 0.83</text>
+<rect x="190" y="353" width="366" height="16" fill="#4daf4a"/>
+<text x="566" y="366" font-size="11" font-family="sans-serif">top3 0.83</text>
+<text x="20" y="410" font-size="13" font-family="sans-serif">seeded-random</text>
+<rect x="190" y="396" width="73" height="16" fill="#2166ac"/>
+<text x="273" y="409" font-size="11" font-family="sans-serif">top1 0.17</text>
+<rect x="190" y="417" width="171" height="16" fill="#4daf4a"/>
+<text x="371" y="430" font-size="11" font-family="sans-serif">top3 0.39</text>
+</svg>

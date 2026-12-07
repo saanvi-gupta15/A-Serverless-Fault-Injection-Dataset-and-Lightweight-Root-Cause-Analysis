@@ -1,0 +1,515 @@
+{
+  "case_count": 21,
+  "case_ids": [
+    "exp-1a84051c8ab44585",
+    "exp-c15d64c3eda3429d",
+    "exp-fabf7031c6b54d14",
+    "exp-bce1f90d00004536",
+    "exp-d33abefa17a242b2",
+    "exp-d735657c43814cad",
+    "exp-20925f0b5d64477e",
+    "exp-dbd26de1121e4a62",
+    "exp-e3ab70852fd34476",
+    "exp-2747d39950844338",
+    "exp-569ca5424ce946fa",
+    "exp-050bb822caca431a",
+    "exp-0929065285c04324",
+    "exp-ecb4dbd49f5d44ed",
+    "exp-d7ff6f5aa6f34277",
+    "exp-d2042a15e84c4f77",
+    "exp-e754c9c984124b87",
+    "exp-9825cc5d04e7421d",
+    "exp-22c6e22fbc0a4fb5",
+    "exp-c04b02ed5c5f41f0",
+    "exp-558d6d6c3f814133"
+  ],
+  "evaluation_runtime_ms": 62.894,
+  "fault_case_count": 18,
+  "healthy_case_count": 3,
+  "identification": {
+    "fault_cases": 18,
+    "fault_class_accuracy": 1.0,
+    "fault_detection_sensitivity": 1.0,
+    "healthy_cases": 3,
+    "healthy_specificity": 1.0
+  },
+  "limitations": [
+    "Synthetic local faults and explicit error-stage logs may make diagnosis easier than production incidents.",
+    "The score and classifier use fixed rules; no trained model or held-out system is evaluated.",
+    "Wilson intervals describe small case counts only; cases share one simulator and are not independent systems."
+  ],
+  "methods": {
+    "error-count": {
+      "cases": 18,
+      "mrr": 0.85,
+      "top1": 0.8333,
+      "top1_wilson95": [
+        0.6078,
+        0.9416
+      ],
+      "top3": 0.8333
+    },
+    "graph-neighborhood": {
+      "cases": 18,
+      "mrr": 0.85,
+      "top1": 0.8333,
+      "top1_wilson95": [
+        0.6078,
+        0.9416
+      ],
+      "top3": 0.8333
+    },
+    "latency-only": {
+      "cases": 18,
+      "mrr": 0.3722,
+      "top1": 0.0,
+      "top1_wilson95": [
+        0.0,
+        0.1759
+      ],
+      "top3": 0.6667
+    },
+    "proposed": {
+      "cases": 18,
+      "mrr": 1.0,
+      "top1": 1.0,
+      "top1_wilson95": [
+        0.8241,
+        1.0
+      ],
+      "top3": 1.0
+    },
+    "proposed-no-graph": {
+      "cases": 18,
+      "mrr": 1.0,
+      "top1": 1.0,
+      "top1_wilson95": [
+        0.8241,
+        1.0
+      ],
+      "top3": 1.0
+    },
+    "seeded-random": {
+      "cases": 18,
+      "mrr": 0.3484,
+      "top1": 0.1667,
+      "top1_wilson95": [
+        0.0584,
+        0.3922
+      ],
+      "top3": 0.3889
+    }
+  },
+  "per_fault": {
+    "cold-start-storm": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "methods": {
+        "error-count": {
+          "cases": 3,
+          "mrr": 0.1,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 0.0
+        },
+        "graph-neighborhood": {
+          "cases": 3,
+          "mrr": 0.1,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 0.0
+        },
+        "latency-only": {
+          "cases": 3,
+          "mrr": 0.3333,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 1.0
+        },
+        "proposed": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "proposed-no-graph": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "seeded-random": {
+          "cases": 3,
+          "mrr": 0.6111,
+          "top1": 0.3333,
+          "top1_wilson95": [
+            0.0615,
+            0.7923
+          ],
+          "top3": 1.0
+        }
+      }
+    },
+    "downstream-5xx": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "methods": {
+        "error-count": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "graph-neighborhood": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "latency-only": {
+          "cases": 3,
+          "mrr": 0.2,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 0.0
+        },
+        "proposed": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "proposed-no-graph": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "seeded-random": {
+          "cases": 3,
+          "mrr": 0.4,
+          "top1": 0.3333,
+          "top1_wilson95": [
+            0.0615,
+            0.7923
+          ],
+          "top3": 0.3333
+        }
+      }
+    },
+    "iam-denial": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "methods": {
+        "error-count": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "graph-neighborhood": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "latency-only": {
+          "cases": 3,
+          "mrr": 0.5,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 1.0
+        },
+        "proposed": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "proposed-no-graph": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "seeded-random": {
+          "cases": 3,
+          "mrr": 0.2315,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 0.3333
+        }
+      }
+    },
+    "poison-message": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "methods": {
+        "error-count": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "graph-neighborhood": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "latency-only": {
+          "cases": 3,
+          "mrr": 0.5,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 1.0
+        },
+        "proposed": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "proposed-no-graph": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "seeded-random": {
+          "cases": 3,
+          "mrr": 0.5476,
+          "top1": 0.3333,
+          "top1_wilson95": [
+            0.0615,
+            0.7923
+          ],
+          "top3": 0.6667
+        }
+      }
+    },
+    "throttling": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "methods": {
+        "error-count": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "graph-neighborhood": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "latency-only": {
+          "cases": 3,
+          "mrr": 0.2,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 0.0
+        },
+        "proposed": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "proposed-no-graph": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "seeded-random": {
+          "cases": 3,
+          "mrr": 0.1583,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 0.0
+        }
+      }
+    },
+    "timeout": {
+      "cases": 3,
+      "classification_accuracy": 1.0,
+      "methods": {
+        "error-count": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "graph-neighborhood": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "latency-only": {
+          "cases": 3,
+          "mrr": 0.5,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 1.0
+        },
+        "proposed": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "proposed-no-graph": {
+          "cases": 3,
+          "mrr": 1.0,
+          "top1": 1.0,
+          "top1_wilson95": [
+            0.4385,
+            1.0
+          ],
+          "top3": 1.0
+        },
+        "seeded-random": {
+          "cases": 3,
+          "mrr": 0.1417,
+          "top1": 0.0,
+          "top1_wilson95": [
+            0.0,
+            0.5615
+          ],
+          "top3": 0.0
+        }
+      }
+    }
+  },
+  "prediction_sha256": "9b5aa14b7de9ee8f074b00f02868db5a1cfc11d243683cd3805d7661cd591aad",
+  "run_id": "eval-ee79dfda561c43d9",
+  "schema_version": "evaluation-1",
+  "seeds": [
+    41,
+    53,
+    67
+  ],
+  "workloads": [
+    {
+      "concurrency": 1,
+      "count": 2
+    }
+  ]
+}

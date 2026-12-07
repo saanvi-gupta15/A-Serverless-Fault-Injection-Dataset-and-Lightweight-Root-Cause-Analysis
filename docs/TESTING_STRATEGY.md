@@ -1,6 +1,6 @@
 # Testing Strategy
 
-**Status:** Blocks 1–3 automated verification implemented; baseline/evaluation checks remain planned
+**Status:** Blocks 1–4 automated verification implemented; synthetic evaluation results are documented separately from test assertions
 
 | Layer | Checks | Small evidence |
 |---|---|---|
@@ -47,3 +47,9 @@ A paired real CLI check also ran a 2-order healthy control and a 2-order timeout
 ## Block 3 verification (2026-12-07)
 
 The full suite now has 36 passing tests and Ruff passes. New tests cover separate label/feature files, recursive hidden-key rejection, explicit async handoff IDs, removal of async edges when handoffs are absent, deterministic ranking, healthy-case abstention, exclusive no-overwrite outputs, missing-log disclosure, storage-preflight rejection before an export directory is created, and observed-stage ranking for all six injected scenarios. Small CLI checks exported one previously completed healthy case, one older timeout case and one new downstream-5xx case, then saved their predictions. The healthy case abstained; the old timeout case fell back to `order-worker` because two legacy target-derived logs were excluded; the new downstream-5xx case ranked `payment-dependency` first from an observed failure and handoff. These are functionality checks, **not** an accuracy estimate. Baseline and per-fault evaluation remain Block 4.
+
+## Block 4 verification (2026-12-07)
+
+The full suite has **41 passing tests**. Ruff passes, and `pip check` reports no broken requirements. Block 4 tests hand-calculate Top-1, Top-3 and MRR on three tiny records; check per-fault and healthy scoring; verify that each baseline returns the same complete candidate set deterministically; assert that a prediction file exists before label loading; verify the prediction SHA-256, CSV and SVG outputs; reject duplicate case IDs and over-budget evaluation before writing; and ensure a large indirect queue-wait observation does not outrank direct cold-initialization evidence.
+
+The two bounded 21-case local demonstrations and their separately documented results are in `EVALUATION_RESULTS.md`. The first was exploratory and the second used fresh seeds after the queue-score correction. They are measured synthetic outcomes, not unit-test expectations, production accuracy or AWS equivalence. The SVG was parsed as valid XML, and the saved prediction SHA-256 was recomputed from its bytes. No package, AWS service or paid infrastructure was added. Simultaneous faults, external-system generalization and robustness to intentionally missing/noisy telemetry remain untested.

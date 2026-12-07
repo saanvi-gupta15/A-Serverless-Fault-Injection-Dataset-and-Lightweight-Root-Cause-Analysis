@@ -81,3 +81,24 @@ At final Block 2 measurement, the entire approved D: project footprint was 194.6
 ### Open limitations
 
 The ranker's weights have not been calibrated or evaluated against baselines. Synthetic failure logs identify the stage where an error was raised, which may make this benchmark easier than real incident diagnosis. Some Block 2 logs already used injector-derived component names and are filtered, reducing graph completeness for those older cases. JSON log rotation can remove spans; the exporter reports this but cannot reconstruct missing records. A crash during the three-file direct export can leave partial files requiring inspection. Block 4 must measure per-fault ranking and classification on independent cases with predictions sealed before reading labels. No research novelty or improved accuracy is claimed.
+
+## 2026-12-07 — Block 4 evaluation and final local demo
+
+### Implemented
+
+- Four standard-library local baselines: observed error count, latency-only, graph-neighborhood and seeded-random. All use the same label-free cases and ten candidate components as the proposed ranker. A no-graph ablation removes only its graph-support score.
+- Bounded `evaluate --case-id` command (2–24 distinct cases), which writes and flushes predictions before opening labels, checks case/label identity, scores Top-1, Top-3, MRR and fault identification, reports each of the six faults, records a prediction SHA-256 and produces JSON, CSV and SVG outputs. Its preflight reserves 2 MiB, and it never overwrites or cleans existing results.
+- `scripts/run_block4_demo.ps1` runs one healthy control and all six single-fault scenarios for up to three distinct seeds, two orders per case. It preflights 8 MiB projected DB growth and 8 MiB outputs before starting; each underlying operation still preflights. No new package or AWS resource was added.
+- Three small representative confirmation artifacts under `docs/samples/` for portfolio review; raw databases, logs, feature cases and larger generated outputs remain ignored by Git.
+
+### Verification and measured results
+
+- Full suite: **41 passed**; Ruff: all checks passed; `pip check`: no broken requirements. The PowerShell script parsed and completed both bounded runs. The saved prediction SHA-256 was independently checked, and the SVG parsed as valid XML.
+- Exploratory seeds 11/23/37: 18 faults and three healthy controls. Proposed Top-1 was 15/18, Top-3 18/18 and MRR 0.9167; all three cold-start cases were missed at Top-1 because queue age was weighted too strongly. The output remains retained locally.
+- After that observation, the queue-wait score cap changed from 2.0 to 1.0. Fresh confirmation seeds 41/53/67 generated **new** cases with the same balanced protocol. Proposed Top-1, Top-3 and MRR were 18/18, 18/18 and 1.0000. Error-count and graph-neighborhood were each 15/18 Top-1; latency-only 0/18; seeded-random 3/18. The no-graph ablation tied the full ranker, so no graph ranking benefit is claimed. All six faults had three cases each. The explicit-symptom classifier named all 18 fault classes, and the three controls abstained. See `EVALUATION_RESULTS.md` for intervals and limits.
+- The confirmation's evaluation step took 62.894 ms **excluding workload generation and exports**. The local prediction file digest was `9b5aa14b7de9ee8f074b00f02868db5a1cfc11d243683cd3805d7661cd591aad`. This is a small in-memory computation time, not end-to-end benchmark runtime.
+- Final measured project footprint: **194.70 MiB** on D:, with **48.78 GiB** free; the retained `outputs/` directory was **1.02 MiB**. These include both local evaluation runs and existing project artifacts. No cleanup was performed to make room.
+
+### Limits
+
+The single simulator exposes diagnostic error-stage logs, so perfect Top-1 on 18 new synthetic cases is not a production accuracy or generalization result. The score cap was revised after the exploratory run; it was then checked once on fresh seeds. The graph ablation did not change ranks. No exact RCAEval method was reproduced, and simultaneous faults, missing/noisy telemetry stress and AWS deployment remain future extensions. Retained outputs are not automatically deleted or overwritten.

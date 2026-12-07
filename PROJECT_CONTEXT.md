@@ -28,13 +28,13 @@ The project is a college academic deliverable and interview portfolio for an Ama
 
 Simultaneous faults and a dashboard are extensions. They must fit the core model without a redesign.
 
-## Current milestones — Blocks 1–3
+## Current milestones — Blocks 1–4
 
-Implemented: a local FastAPI order interface, SQLite order/work-command transaction, leased worker, idempotency by `message_id`, outbox, local event router/subscriber, subscriber deduplication by `(subscriber_id,event_id)`, bounded JSON logs, healthy workload runner, six independent local fault scenarios, bounded retries/DLQ/quarantine and audited one-time replay, experiment identity and compact metrics. Block 3 adds separate feature/label exports, explicit-handoff execution graphs and a deterministic, explainable operational-stage ranker.
+Implemented: a local FastAPI order interface, SQLite order/work-command transaction, leased worker, idempotency by `message_id`, outbox, local event router/subscriber, subscriber deduplication by `(subscriber_id,event_id)`, bounded JSON logs, healthy workload runner, six independent local fault scenarios, bounded retries/DLQ/quarantine and audited one-time replay, experiment identity and compact metrics. Block 3 added separate feature/label exports, explicit-handoff execution graphs and an explainable operational-stage ranker. Block 4 added four lightweight baselines, a no-graph ablation, sealed prediction evaluation, per-fault metrics, a bounded PowerShell demo and a dependency-free SVG chart.
 
 Verified: see `docs/IMPLEMENTATION_LOG.md` for actual test, lint, HTTP smoke-check, workload and storage measurements.
 
-Not yet implemented: baseline comparisons, evaluation metrics/charts, dashboard, simultaneous-fault experiments, and AWS deployment (not a core requirement). The Block 3 ranker has no measured accuracy claim yet.
+Not implemented: dashboard, simultaneous-fault experiments or AWS deployment (not a core requirement). The measured Block 4 results are limited to small synthetic cases from one simulator; see `docs/EVALUATION_RESULTS.md` before making any performance claim.
 
 ## Primary references
 

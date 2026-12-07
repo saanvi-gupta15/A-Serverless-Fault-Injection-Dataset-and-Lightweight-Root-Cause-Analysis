@@ -1,7 +1,7 @@
 # A-Serverless-Fault-Injection-Dataset-and-Lightweight-Root-Cause-Analysis
-Reproducible serverless fault-injection harness & labeled telemetry dataset (traces, metrics, logs) across API Gateway, Lambda, SQS, EventBridge & DynamoDB. Includes a lightweight Root-Cause Analysis (RCA) method using trace causal graphs and async-hop timing.
+Reproducible local fault-injection harness, labelled telemetry dataset and root-cause analysis for an order workflow that models selected API Gateway, Lambda, SQS, EventBridge and DynamoDB concepts.
 
-> **Current state:** Blocks 1–3 implement the healthy order flow, six local fault scenarios, correlated observability, compact label-isolated cases, observed execution graphs and a provisional RCA ranker. Evaluation against baselines is Block 4. This project is a local simulation; it does not deploy to AWS or invoke AWS services.
+> **Current state:** Blocks 1–4 implement the healthy order flow, six local fault scenarios, correlated observability, label-isolated cases, observed execution graphs, an explainable RCA ranker and a small reproducible evaluation. This project is a local simulation; it does not deploy to AWS or invoke AWS services. Results describe this simulator only.
 
 ## Run on Windows PowerShell
 
@@ -22,7 +22,15 @@ python -m serverless_rca dataset --experiment-id 'exp-...'
 python -m serverless_rca rca --features 'D:\Serverless-Fault-Injection-RCA\serverless-rca\outputs\exp-....features.jsonl'
 ```
 
-The dataset command creates separate `*.features.jsonl`, `*.labels.jsonl`, and label-free `*.features.csv` files. The RCA command reads **only** the feature JSONL and saves an explanation plus graph in `*.rca.json`. Both refuse to overwrite an existing file. The label file contains injector ground truth and must be used only later by the evaluator after predictions are saved. See [dataset schema](docs/DATASET_SCHEMA.md) and [RCA methodology](docs/RCA_METHODOLOGY.md). No ranking accuracy has been measured yet.
+The dataset command creates separate `*.features.jsonl`, `*.labels.jsonl`, and label-free `*.features.csv` files. The RCA command reads **only** the feature JSONL and saves an explanation plus graph in `*.rca.json`. Both refuse to overwrite an existing file. The label file contains injector ground truth and is opened by the evaluator only after predictions are saved. See [dataset schema](docs/DATASET_SCHEMA.md), [RCA methodology](docs/RCA_METHODOLOGY.md) and [measured local results](docs/EVALUATION_RESULTS.md).
+
+To repeat the bounded Block 4 demonstration with three unused seeds (21 cases, two orders each), run:
+
+```powershell
+& .\scripts\run_block4_demo.ps1 -Seeds 71,83,97
+```
+
+The script checks a batch storage allowance before running, then each workload, export and evaluation performs its own preflight. It prints case IDs and produces a sealed prediction JSONL, report JSON, CSV summary and SVG chart under `outputs/`. It adds no packages or AWS resources and never overwrites earlier results. The code supports at most three seeds per script invocation. The committed [representative report](docs/samples/block4_confirmation_report.json) and [chart](docs/samples/block4_confirmation_chart.svg) come from an actual fresh-seed local run; see the evaluation document for its exploratory predecessor and limitations.
 
 The bounded workload accepts at most 100 orders and concurrency 5. Before writing, it checks D: free space, the 100 MiB SQLite cap, 25 MiB maximum per-run output, the 250 MiB combined outputs cap, and the 3 GiB aggregate project ceiling. Existing output files are never overwritten or deleted. Runtime files are written below `outputs/` on D:.
 

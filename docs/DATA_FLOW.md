@@ -123,6 +123,10 @@ Fault retries and local queue states are observable in `work_attempts`. Permanen
 2. It writes a strictly allowlisted `case-1` feature JSONL file and a separate injector-ground-truth label JSONL file. The label-free CSV is a compact index. Hidden scenario, target, mode, configuration and free-form log detail do not enter features.
 3. Persisted order→message and worker→event handoffs contribute explicit IDs. The graph builder joins these to matching spans; it never infers an asynchronous edge from timestamps alone.
 4. The RCA command opens only the feature JSONL, ranks a fixed operational-stage component set and saves explanations plus the observed graph in a new prediction file.
-5. Block 4 will join predictions to labels only after predictions have been saved. Missing/rotated telemetry is disclosed as an evidence gap; no missing span is invented.
+5. Block 4 joins predictions to labels only after predictions have been saved. Missing/rotated telemetry is disclosed as an evidence gap; no missing span is invented.
 
 Each export and prediction is measured and storage-preflighted before writing. A repeated filename is rejected, and no existing output is deleted.
+
+## 11. Block 4 matched-case evaluation flow
+
+The bounded PowerShell demo first reserves 8 MiB projected database growth and 8 MiB projected outputs, then runs each of three seeds with a healthy control and all six single-fault scenarios. Each two-order workload and case export repeats its own preflight. `evaluate --case-id` accepts at most 24 distinct completed case IDs. It loads feature files, obtains all method rankings and a symptom-based fault classification, writes/flushed a unique label-free prediction JSONL, **then** opens ground-truth label JSONL files. The final report records ranking metrics, per-fault counts, healthy detection, classifier results, seeds, workload settings, runtime, limitations and prediction SHA-256. CSV and SVG summarize the same measured report. All files remain under approved D: output paths and are never overwritten or automatically cleaned.

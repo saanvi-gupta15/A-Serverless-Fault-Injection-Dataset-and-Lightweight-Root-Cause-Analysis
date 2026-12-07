@@ -18,7 +18,26 @@ def _metric(feature: dict, component: str, name: str) -> float:
     )
 
 
-def rank_components(feature: dict[str, object]) -> dict[str, object]:
+def identify_fault(feature: dict[str, object]) -> str | None:
+    """Classify explicit local symptoms; not a general production classifier."""
+    validate_case(feature)
+    categories = {a["failure_category"] for a in feature["attempts"] if a["failure_category"]}
+    cold = _metric(feature, "worker-initialization", "initialization_delay_ms_sum") > 0
+    if not categories:
+        return "cold-start-storm" if cold else None
+    if categories == {"timeout"} and cold:
+        return "cold-start-storm"
+    mapping = {
+        "throttling": "throttling",
+        "timeout": "timeout",
+        "downstream_5xx": "downstream-5xx",
+        "iam_denial": "iam-denial",
+        "poison_message": "poison-message",
+    }
+    return mapping.get(next(iter(categories)), "ambiguous") if len(categories) == 1 else "ambiguous"
+
+
+def rank_components(feature: dict[str, object], *, graph_support: bool = True) -> dict[str, object]:
     """Rank a fixed candidate set; injected labels never enter this function."""
     validate_case(feature)
     graph = build_graph(feature)
@@ -46,6 +65,7 @@ def rank_components(feature: dict[str, object]) -> dict[str, object]:
             "schema_version": "rca-1",
             "case_id": feature["case_id"],
             "status": "no-observed-incident",
+            "fault_identification": identify_fault(feature),
             "ranking": [],
             "graph": graph,
             "limitations": list(feature["evidence_gaps"]),
@@ -75,7 +95,9 @@ def rank_components(feature: dict[str, object]) -> dict[str, object]:
         if component == "work-queue":
             queue_wait = _metric(feature, component, "queue_wait_ms_sum") / attempt_count
             if queue_wait > 100:
-                terms["queue_wait"] = min(2.0, math.log1p(queue_wait / 100))
+                # Queue age is often a propagated symptom when work is processed
+                # sequentially; keep it below a direct initialization signal.
+                terms["queue_wait"] = min(1.0, math.log1p(queue_wait / 100))
                 evidence.append(f"mean observed queue wait {queue_wait:.1f} ms")
         if component == "order-worker":
             processing = _metric(feature, component, "processing_ms_sum") / attempt_count
@@ -93,7 +115,7 @@ def rank_components(feature: dict[str, object]) -> dict[str, object]:
             edge["source"] in failed_spans or edge["target"] in failed_spans
             for edge in graph["edges"]
         )
-        if supported_edges:
+        if supported_edges and graph_support:
             terms["graph_support"] = min(0.5, 0.1 * supported_edges)
             evidence.append(
                 f"{supported_edges} explicit handoff/parent edge(s) touch failure spans"
@@ -114,6 +136,7 @@ def rank_components(feature: dict[str, object]) -> dict[str, object]:
         "schema_version": "rca-1",
         "case_id": feature["case_id"],
         "status": "ranked",
+        "fault_identification": identify_fault(feature),
         "ranking": ranking,
         "graph": graph,
         "limitations": limitations,

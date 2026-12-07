@@ -137,7 +137,7 @@ Storage policy: preferred aggregate <=2 GiB; setup preflight stop 2.5 GiB; absol
 
 OpenTelemetry is deferred by decision. Initial telemetry uses standard-library JSON logging and explicit request, trace, span, parent-span, message, event, and order identifiers; this is one local correlation model, not a competing telemetry stack. Standard-library node and edge records now represent the observed execution graph; NetworkX is out of scope unless reconsidered.
 
-AWS IAM, Lambda lifecycle/scaling, distributed SQS, EventBridge matching, DynamoDB consistency, CloudWatch and X-Ray are not reproduced. Blocks 1–3 are implemented locally; Block 4 evaluation remains pending.
+AWS IAM, Lambda lifecycle/scaling, distributed SQS, EventBridge matching, DynamoDB consistency, CloudWatch and X-Ray are not reproduced. Blocks 1–4 are implemented locally. The evaluation is a small synthetic demonstration, not evidence of production or AWS equivalence.
 
 ## Block 3 dataset and RCA boundary
 
@@ -149,5 +149,9 @@ A read-only case builder projects one completed experiment's SQLite state and re
 
 Each CLI run is stored as an experiment with healthy/fault-injected mode, seed and scenario target. Correlated JSON hop records and bounded SQLite metrics preserve experiment/request/trace/span/parent/message/event/order identifiers. Queue wait is measured separately from worker processing duration. Fault metadata is explicit so later dataset work can keep hidden labels separate from ranker features.
 
-The Block 2 fault-injection experiment summary is compact JSON under `outputs/`. It is not itself a labelled dataset, RCA result, or evaluation result. Block 3 now derives separate case files, graphs and rankings from completed experiments. Simultaneous faults and evaluation remain later work.
+The Block 2 fault-injection experiment summary is compact JSON under `outputs/`. It is not itself a labelled dataset, RCA result, or evaluation result. Block 3 derives separate case files, graphs and rankings from completed experiments. Block 4 evaluates matched feature cases after sealing predictions. Simultaneous faults remain future work.
+
+## Block 4 evaluation boundary
+
+The evaluator first loads only allowlisted feature cases and runs the proposed method, its no-graph ablation and four local baselines on the same ten candidates. It writes a unique prediction file and flushes it to disk; only then does it open label files and compute Top-1, Top-3, MRR, fault identification and per-fault summaries. A SHA-256 digest connects the report to its sealed predictions. The report, CSV and SVG chart are bounded by a 2 MiB operation reserve and the existing project/output caps. A failed post-seal evaluation can leave a prediction file for inspection; it is never silently deleted or reused. No new service or package is required.
 Block 2 final measured footprint: 194.62 MiB aggregate on D:, with 48.79 GiB free. This includes the approved runtime/environment/caches, retained project files, temporary migration probe, and bounded outputs. The latest paired control/treatment summaries are approximately kilobyte-scale; the complete outputs directory remains below 1 MiB.

@@ -7,6 +7,7 @@ import uvicorn
 
 from .dataset import export_case
 from .db import connect
+from .evaluation import run_evaluation
 from .faults import FaultConfig, FaultScenario
 from .rca import save_prediction
 from .router import drain_outbox
@@ -54,6 +55,10 @@ def main() -> int:
     dataset.add_argument("--experiment-id", required=True)
     rca = commands.add_parser("rca", help="rank components from a feature JSONL file")
     rca.add_argument("--features", required=True)
+    evaluation = commands.add_parser(
+        "evaluate", help="seal predictions, then score completed feature/label cases"
+    )
+    evaluation.add_argument("--case-id", action="append", required=True)
     args = parser.parse_args()
 
     if args.command == "init":
@@ -102,6 +107,11 @@ def main() -> int:
     elif args.command == "rca":
         path = save_prediction(Path(args.features))
         print(f"RCA prediction: {path}")
+    elif args.command == "evaluate":
+        paths = run_evaluation(args.case_id)
+        print("Sealed predictions, evaluation report, CSV and SVG chart:")
+        for path in paths:
+            print(path)
     return 0
 
 

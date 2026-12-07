@@ -1,6 +1,6 @@
 # Dataset Schema — Block 3
 
-**Status:** Implemented locally as `case-1`. One completed experiment becomes one case. This is a compact synthetic dataset format, not an AWS telemetry export. Block 4 will evaluate rankings across multiple cases; no accuracy result is claimed here.
+**Status:** Implemented locally as `case-1`. One completed experiment becomes one case. This is a compact synthetic dataset format, not an AWS telemetry export. Block 4 now evaluates multiple cases; see [measured local results](EVALUATION_RESULTS.md) for their scope and limits.
 
 ## Files and separation
 
