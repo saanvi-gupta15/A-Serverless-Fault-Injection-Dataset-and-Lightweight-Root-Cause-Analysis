@@ -34,6 +34,8 @@ To repeat the bounded Block 4 demonstration with three unused seeds (21 cases, t
 
 The script checks a batch storage allowance before running, then each workload, export and evaluation performs its own preflight. It prints case IDs and produces a sealed prediction JSONL, report JSON, CSV summary and SVG chart under `outputs/`. It adds no packages or AWS resources and never overwrites earlier results. The code supports at most three seeds per script invocation. The committed [representative report](docs/samples/block4_confirmation_report.json) and [chart](docs/samples/block4_confirmation_chart.svg) come from an actual fresh-seed local run; see the evaluation document for its exploratory predecessor and limitations.
 
+To verify the resume's Pytest accuracy claim on a fresh, isolated **local simulation** cohort, run `python -m pytest -q -s -p no:cacheprovider tests/test_portfolio_experiment.py`. The test uses two fixed seeds, a healthy control and all six faults per seed; it prints actual Top-1 and checks the report against saved predictions and separate labels. The observed run was 12/12 Top-1 fault cases with 2/2 healthy abstentions. See [resume evidence](docs/RESUME_EVIDENCE.md) for the exact claim-to-evidence map and its limits.
+
 The bounded workload accepts at most 100 orders and concurrency 5. Before writing, it checks D: free space, the 100 MiB SQLite cap, 25 MiB maximum per-run output, the 250 MiB combined outputs cap, and the 3 GiB aggregate project ceiling. Existing output files are never overwritten or deleted. Runtime files are written below `outputs/` on D:.
 
 ### Fresh clone on another Windows computer
@@ -57,6 +59,8 @@ New-Item -ItemType Directory -Force -Path $env:TEMP, $env:PIP_CACHE_DIR | Out-Nu
 The template creates the environment only for a **fresh clone**; do not run it in this prepared D: checkout. `.tmp` holds temporary downloads/extraction; `--no-cache-dir` avoids a second retained wheel cache. The project storage preflight covers experiments and exports after setup. Package installation needs its own manual peak-space check before starting.
 
 Omitting `--fault` creates a healthy control. `--fault` accepts one scenario from `throttling`, `timeout`, `cold-start-storm`, `downstream-5xx`, `iam-denial`, or `poison-message`. Transient scenarios fail once per message and recover on retry by default; `--persistent` repeats transient faults to exercise the three-attempt DLQ path. IAM denial and malformed poison commands are permanent and quarantined. Cold starts add delay and only retry if the configured delay exceeds the deadline. Experiment summaries record mode, seed, scenario, target, retry outcomes and aggregate metrics. These components simulate selected local behaviors; none are AWS services.
+
+Throttling compares local queue depth with `--throttle-capacity` (default 0 for a deterministic tiny demo). For example, `--count 2 --throttle-capacity 1 --fault throttling` creates pressure-based rejection. Cold-start delays attach to logical worker slots; those slots are not actual concurrent Lambda instances. IAM denial uses a small local allow-rule evaluator for principal, action and order resource; it is not AWS IAM.
 
 An operator may request the one allowed manual replay for a transiently exhausted DLQ message after inspection/remediation:
 

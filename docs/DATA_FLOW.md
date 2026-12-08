@@ -102,11 +102,11 @@ Every bounded CLI experiment records an experiment ID, seed, mode (`healthy` or 
 
 | Scenario | Injection location and observable impact | Recovery classification |
 |---|---|---|
-| Throttling | Worker admission after lease simulates capacity rejection; the message consumes an attempt and queue wait increases. | Transient; bounded retry then success or DLQ. |
+| Throttling | Worker admission compares observed queue depth with configured local capacity after lease. Excess work is rejected; the message consumes an attempt and queue wait increases. | Transient; bounded retry then success or DLQ. |
 | Timeout | Local downstream operation delays beyond deadline; operation duration and queue wait are recorded separately. | Transient; bounded retry then success or DLQ. |
-| Cold-start storm | First configured number of simulated worker invocations delay initialization. A delay is a latency symptom, not an error by itself. | Retry only if it exceeds deadline, then timeout policy applies. |
+| Cold-start storm | First use of each configured logical worker slot delays initialization; later work on that slot is warm. A delay is a latency symptom, not an error by itself. | Retry only if it exceeds deadline, then timeout policy applies. |
 | Downstream 5xx | Local payment dependency stub returns simulated 503. No external call occurs. | Transient; bounded retry then success or DLQ. |
-| IAM denial | Local policy denies `order:process` for `worker-role` on an order. | Permanent; quarantine before order/outbox effects. |
+| IAM denial | Local allow-rule evaluation denies `order:process` for `worker-role` on an order and records principal/action/resource in structured attempt detail. | Permanent; quarantine before order/outbox effects. |
 | Poison message | Malformed command fails validation before business logic. | Permanent; quarantine before order/outbox effects. |
 
 One-shot transient injection is the default so a retry can demonstrate recovery. `--persistent` repeats transient failures to test exhaustion. The approved three total attempts, 100/200 ms nominal waits, seeded 0–50 ms jitter, 250 ms cap, original counter on lease expiry, one explicit audited manual replay, and inspect-only failed replay are unchanged. These are simulation rules, not AWS guarantees.

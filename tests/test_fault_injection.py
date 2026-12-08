@@ -4,7 +4,12 @@ import pytest
 
 from serverless_rca.db import connect
 from serverless_rca.experiments import create_experiment
-from serverless_rca.faults import FaultConfig, FaultInjector, FaultScenario
+from serverless_rca.faults import (
+    FaultConfig,
+    FaultInjector,
+    FaultScenario,
+    LocalPermissionPolicy,
+)
 from serverless_rca.router import drain_outbox
 from serverless_rca.service import get_order, submit_order
 from serverless_rca.worker import (
@@ -91,6 +96,25 @@ def test_throttling_is_transient_and_recovers(local_database):
     ) in range(100, 151)
 
 
+def test_throttle_rejects_only_when_queue_exceeds_configured_capacity(local_database):
+    config, exp_id, _ = create_case(
+        local_database, FaultScenario.THROTTLING, count=2, throttle_capacity=1
+    )
+    result = drain_work(6, fault_injector=FaultInjector(config), seed=41, experiment_id=exp_id)
+    assert result["acknowledged"] == 2 and result["retries"] >= 1
+    context = value(
+        local_database,
+        "SELECT detail_json FROM work_attempts WHERE failure_category='throttling' LIMIT 1",
+    )
+    assert json.loads(context)["queue_depth"] > json.loads(context)["capacity"]
+
+    single_config = FaultConfig(scenario=FaultScenario.THROTTLING, throttle_capacity=1)
+    observation = FaultInjector(single_config).before_order_effect(
+        {"message_id": "m-one", "attempt_count": 1, "queue_depth": 1}
+    )
+    assert observation["injected"] is False
+
+
 def test_timeout_is_measured_separately_from_queue_wait_and_recovers(local_database):
     config, exp_id, orders = create_case(
         local_database,
@@ -134,6 +158,24 @@ def test_cold_start_storm_records_latency_without_assuming_failure(local_databas
         )
         == 2
     )
+
+
+def test_cold_start_delay_is_attached_to_logical_worker_slots():
+    injector = FaultInjector(
+        FaultConfig(
+            scenario=FaultScenario.COLD_START_STORM,
+            cold_start_workers=2,
+            cold_start_delay_ms=1,
+        )
+    )
+    observations = [
+        injector.before_order_effect(
+            {"message_id": f"m-{index}", "attempt_count": 1, "sequence_number": index}
+        )
+        for index in range(3)
+    ]
+    assert [row["worker_slot"] for row in observations] == [0, 1, 0]
+    assert [row["worker_state"] for row in observations] == ["cold", "cold", "warm"]
 
 
 def test_cold_start_retries_only_when_delay_exceeds_deadline(local_database):
@@ -184,6 +226,24 @@ def test_iam_denial_is_permanent_and_quarantined(local_database):
     assert get_order(orders[0]["order_id"])["status"] == "ACCEPTED"
     assert value(local_database, "SELECT status FROM work_messages") == "QUARANTINED"
     assert value(local_database, "SELECT count(*) FROM processed_work") == 0
+    context = json.loads(
+        value(
+            local_database,
+            "SELECT detail_json FROM work_attempts WHERE failure_category='iam_denial'",
+        )
+    )
+    assert context["principal"] == "worker-role"
+    assert context["action"] == "order:process"
+    assert context["resource"] == orders[0]["order_id"]
+
+
+def test_local_permission_rule_requires_matching_principal_action_resource():
+    policy = LocalPermissionPolicy(
+        frozenset({("worker-role", "order:process", "ord-allowed")})
+    )
+    assert policy.permits("worker-role", "order:process", "ord-allowed")
+    assert not policy.permits("worker-role", "order:process", "ord-other")
+    assert not policy.permits("different-role", "order:process", "ord-allowed")
 
 
 def test_poison_message_is_quarantined_before_business_effect(local_database):

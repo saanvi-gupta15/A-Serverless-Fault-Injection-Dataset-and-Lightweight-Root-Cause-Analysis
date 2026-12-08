@@ -65,6 +65,8 @@ def test_graph_requires_explicit_handoff(local_database: Path):
     graph = build_graph(feature)
     kinds = {edge["kind"] for edge in graph["edges"]}
     assert {"enqueue", "consume", "publish", "deliver"} <= kinds
+    span_nodes = [node for node in graph["nodes"] if node["kind"] == "span"]
+    assert span_nodes and all(node["trace_id"] and node["timestamp"] for node in span_nodes)
     assert all(
         edge["evidence"].get("message_id")
         for edge in graph["edges"]

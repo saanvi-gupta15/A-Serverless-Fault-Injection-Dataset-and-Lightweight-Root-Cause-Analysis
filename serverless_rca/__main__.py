@@ -44,6 +44,7 @@ def main() -> int:
     workload.add_argument("--cold-start-delay-ms", type=int, default=35)
     workload.add_argument("--downstream-delay-ms", type=int, default=150)
     workload.add_argument("--deadline-ms", type=int, default=100)
+    workload.add_argument("--throttle-capacity", type=int, default=0)
     commands.add_parser("worker-once", help="process one queued order")
     commands.add_parser("route-once", help="dispatch one local outbox event")
     replay = commands.add_parser("replay", help="explicitly replay one exhausted DLQ message once")
@@ -84,6 +85,7 @@ def main() -> int:
                 cold_start_delay_ms=args.cold_start_delay_ms,
                 downstream_delay_ms=args.downstream_delay_ms,
                 deadline_ms=args.deadline_ms,
+                throttle_capacity=args.throttle_capacity,
             )
             if args.fault
             else None

@@ -24,12 +24,28 @@ class SimulatedFailure(RuntimeError):
         permanent: bool = False,
         observed_delay_ms: int | None = None,
         source_component: str = "order-worker",
+        context: dict[str, object] | None = None,
     ):
         super().__init__(detail)
         self.category = category
         self.permanent = permanent
         self.observed_delay_ms = observed_delay_ms
         self.source_component = source_component
+        self.context = context or {}
+
+
+@dataclass(frozen=True)
+class LocalPermissionPolicy:
+    """Exact local principal/action/resource rules; unrelated to AWS IAM evaluation."""
+
+    allow_rules: frozenset[tuple[str, str, str]] = frozenset()
+
+    def permits(self, principal: str, action: str, resource: str) -> bool:
+        return (principal, action, resource) in self.allow_rules or (
+            principal,
+            action,
+            "*",
+        ) in self.allow_rules
 
 
 @dataclass(frozen=True)
@@ -41,6 +57,7 @@ class FaultConfig:
     cold_start_delay_ms: int = 35
     downstream_delay_ms: int = 150
     deadline_ms: int = 100
+    throttle_capacity: int = 0
 
     @property
     def target(self) -> str | None:
@@ -66,15 +83,22 @@ class FaultConfig:
             raise ValueError("downstream delay must be between 0 and 2000 ms")
         if not 1 <= self.deadline_ms <= 2000:
             raise ValueError("operation deadline must be between 1 and 2000 ms")
+        if not 0 <= self.throttle_capacity <= 100:
+            raise ValueError("throttle capacity must be between 0 and 100 messages")
 
 
 class FaultInjector:
     """Applies one configured scenario; persistent mode repeats it per attempt."""
 
-    def __init__(self, config: FaultConfig):
+    def __init__(
+        self, config: FaultConfig, permission_policy: LocalPermissionPolicy | None = None
+    ):
         config.validate()
         self.config = config
-        self._cold_messages: set[str] = set()
+        self._cold_slots: set[int] = set()
+        self._message_slots: dict[str, int] = {}
+        self._next_slot = 0
+        self._permission_policy = permission_policy or LocalPermissionPolicy()
 
     def _active(self, attempt_number: int) -> bool:
         return self.config.persistent or attempt_number == 1
@@ -85,13 +109,16 @@ class FaultInjector:
         attempt = int(message["attempt_count"])
         msg_id = str(message["message_id"])
         if scenario is FaultScenario.COLD_START_STORM:
-            cold = (
-                attempt == 1
-                and msg_id not in self._cold_messages
-                and len(self._cold_messages) < self.config.cold_start_workers
-            )
+            if msg_id not in self._message_slots:
+                sequence = message.get("sequence_number")
+                slot = self._next_slot if sequence is None else int(sequence)
+                self._message_slots[msg_id] = slot % self.config.cold_start_workers
+                if sequence is None:
+                    self._next_slot += 1
+            slot = self._message_slots[msg_id]
+            cold = attempt == 1 and slot not in self._cold_slots
             if cold:
-                self._cold_messages.add(msg_id)
+                self._cold_slots.add(slot)
                 delay_ms = self.config.cold_start_delay_ms
                 time.sleep(delay_ms / 1000)
                 if delay_ms > self.config.deadline_ms:
@@ -101,15 +128,36 @@ class FaultInjector:
                         f"{self.config.deadline_ms} ms",
                         observed_delay_ms=delay_ms,
                         source_component="worker-initialization",
+                        context={"worker_slot": slot},
                     )
-                return {"worker_state": "cold", "initialization_ms": delay_ms, "injected": True}
-            return {"worker_state": "warm", "initialization_ms": 0, "injected": False}
+                return {
+                    "worker_state": "cold",
+                    "worker_slot": slot,
+                    "initialization_ms": delay_ms,
+                    "injected": True,
+                }
+            return {
+                "worker_state": "warm",
+                "worker_slot": slot,
+                "initialization_ms": 0,
+                "injected": False,
+            }
 
-        if scenario is FaultScenario.THROTTLING and self._active(attempt):
+        queue_depth = int(message.get("queue_depth", 1))
+        if (
+            scenario is FaultScenario.THROTTLING
+            and self._active(attempt)
+            and queue_depth > self.config.throttle_capacity
+        ):
+            detail = (
+                f"simulated admission depth {queue_depth} exceeds capacity "
+                f"{self.config.throttle_capacity}"
+            )
             raise SimulatedFailure(
                 "throttling",
-                "simulated worker capacity rejection",
+                detail,
                 source_component="worker-admission",
+                context={"queue_depth": queue_depth, "capacity": self.config.throttle_capacity},
             )
         injected = scenario is FaultScenario.TIMEOUT and self._active(attempt)
         if injected:
@@ -129,12 +177,15 @@ class FaultInjector:
                 source_component="payment-dependency",
             )
         if scenario is FaultScenario.IAM_DENIAL and self._active(attempt):
-            raise SimulatedFailure(
-                "iam_denial",
-                "principal worker-role is denied action order:process on the target order",
-                permanent=True,
-                source_component="permission-policy",
-            )
+            principal, action, resource = "worker-role", "order:process", str(message["order_id"])
+            if not self._permission_policy.permits(principal, action, resource):
+                raise SimulatedFailure(
+                    "iam_denial",
+                    f"principal {principal} is denied action {action} on {resource}",
+                    permanent=True,
+                    source_component="permission-policy",
+                    context={"principal": principal, "action": action, "resource": resource},
+                )
         if scenario is FaultScenario.POISON_MESSAGE:
             try:
                 payload = json.loads(str(message["payload_json"]))

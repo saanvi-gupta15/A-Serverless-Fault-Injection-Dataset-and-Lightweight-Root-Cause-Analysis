@@ -157,7 +157,9 @@ def claim_work(
                 unit="attempts",
             )
             queue_depth = connection.execute(
-                "SELECT count(*) FROM work_messages WHERE status IN ('READY','IN_FLIGHT')"
+                "SELECT count(*) FROM work_messages WHERE status IN ('READY','IN_FLIGHT') "
+                "AND (? IS NULL OR experiment_id=?)",
+                (row["experiment_id"], row["experiment_id"]),
             ).fetchone()[0]
             increment_metric(
                 connection,
@@ -183,6 +185,7 @@ def claim_work(
                 "attempt_kind": attempt_kind,
                 "attempt_number": attempt_number,
                 "queue_wait_ms": queue_wait,
+                "queue_depth": queue_depth,
             }
     finally:
         connection.close()
@@ -249,7 +252,10 @@ def _finish_failure(
                     failure.category,
                     message["fault_scenario"],
                     retry_ms,
-                    json.dumps({"message": str(failure), "detail": detail}, separators=(",", ":")),
+                    json.dumps(
+                        {"message": str(failure), "detail": detail, **failure.context},
+                        separators=(",", ":"),
+                    ),
                     injection_started_at,
                     injection_completed_at,
                     message["message_id"],

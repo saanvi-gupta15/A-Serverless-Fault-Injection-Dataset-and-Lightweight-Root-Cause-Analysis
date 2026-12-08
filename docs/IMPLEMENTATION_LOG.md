@@ -124,3 +124,25 @@ The single simulator exposes diagnostic error-stage logs, so perfect Top-1 on 18
 ### Remaining limits
 
 The Block 4 evaluation predates the new interval labels and remains valid under its original label schema. New interval capture does not change the ranker or the reported evaluation numbers. Older experiments cannot reconstruct exact injection timing. The test suite and small synthetic study do not establish production/AWS accuracy, an improvement from graph scoring, or robustness to missing/noisy evidence. No AWS resources, extra packages or second environment were created.
+
+## 2026-12-08 — Fixed-resume claim evidence
+
+### Implemented
+
+- Added a local queue-depth admission capacity (`--throttle-capacity`) so throttling depends on observed pressure, while preserving the approved three-attempt retry policy. The default zero capacity retains deterministic one-order fault demonstrations; capacity one distinguishes a single queued order from multiple queued orders.
+- Replaced message-count-based cold-start behavior with logical worker-slot state. First use of a slot has the configured initialization delay; later use is warm. The local worker drain remains sequential and is not Lambda autoscaling.
+- Added a small local principal/action/resource allow-rule evaluator. The IAM-denial scenario has no matching allow rule, records structured denial context in attempt history, and quarantines before business effects. No AWS IAM call or policy engine is implied.
+- Added trace/request IDs and timestamps to observed graph span nodes and message/event/order references to handoff nodes. Existing edge construction still requires explicit parent, message or event evidence.
+- Added `tests/test_portfolio_experiment.py` to run and score a complete two-seed, six-fault cohort under Pytest. `RESUME_EVIDENCE.md` maps the student's fixed resume wording to implementation and measured evidence without changing it.
+
+### Verification
+
+- Focused Pytest cohort, seeds **101 and 211**, two orders per case, six faults plus one healthy control per seed: **12/12 Top-1** component rankings and **2/2 healthy abstentions** in the observed run. The test independently recalculates Top-1 from saved predictions and separate labels; its assertion only guards a lower regression bound. It was run twice while improving the model and printed 12/12 both times.
+- Full suite after the changes: **48 passed in 249.09 seconds** with `python -m pytest -q -p no:cacheprovider`. Ruff, `pip check` and `git diff --check` passed. Test temporary files stayed under the approved D: location.
+- A bounded PowerShell CLI run with seed 307, two orders and `--fault throttling --throttle-capacity 1` recorded **3 work attempts, 1 retry and 2 acknowledgements** in a new unique experiment summary. It did not replace earlier outputs.
+- The final measured project footprint was **200.18 MiB** on D:, including **1.03 MiB** of outputs and **43.13 MiB** of retained temporary files. D: had **48.77 GiB** free. The 113-byte full-suite transcript remains under `.tmp` and is Git-ignored; no cleanup was performed.
+- No new dependency, runtime, environment, AWS resource or paid service was added. No existing output was deleted. The earlier Block 4 exploratory and confirmation reports remain historical measurements under their original implementation; the new Pytest cohort is a separate measurement.
+
+### Interpretation
+
+The fixed resume's local fault, telemetry and Pytest diagnostic-accuracy claims now have direct evidence. “Trace causal graph” means an evidence-backed graph of observed execution/handoffs, not proof of physical causation. The 12/12 result comes from one synthetic system with explicit failure-stage telemetry and does not establish general production accuracy or a ranking gain from graph scoring. Other PRD details not needed to substantiate the fixed resume remain listed in `FINAL_REVIEW.md`.

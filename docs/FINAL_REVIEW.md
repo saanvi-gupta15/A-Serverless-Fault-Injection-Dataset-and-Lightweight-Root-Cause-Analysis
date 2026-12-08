@@ -7,13 +7,15 @@
 | Approved PRD area | Demonstrable evidence | Boundary |
 |---|---|---|
 | FR-001–003: healthy application, correlation and bounded workload | FastAPI order request, SQLite queue/worker/outbox/router, one-command workload, stable request/trace/message/event IDs; Block 1 and recovery tests | Local components model selected AWS ideas only. |
-| FR-004–009: six controlled faults | One-at-a-time scenarios and per-fault tests; permanent quarantine, three automatic attempts for transients, one audited manual replay | Simulated timing and policies are project rules, not AWS defaults. |
+| FR-004–009: six controlled faults | One-at-a-time scenarios and per-fault tests; capacity-based local throttle, logical worker-slot delays, local principal/action/resource denial, permanent quarantine, three automatic attempts for transients, one audited manual replay | Simulated timing and policies are project rules, not AWS defaults. Logical slots are processed locally and do not reproduce Lambda scaling. |
 | FR-010–012: telemetry and labelled dataset | JSON logs, metrics, trace-like records, versioned feature/label JSONL and CSV; new labels include per-attempt injection intervals; validator and old-file compatibility check | Raw logs/configuration contain hidden injector context. RCA must read the feature file only. Old labels have no injection interval. |
-| FR-013–014: execution graph and RCA | Explicit message/event handoff edges, deterministic ten-component ranking and score explanations; tests remove handoffs to verify edges disappear | Observed execution links do not prove causation. |
+| FR-013–014: execution graph and RCA | Explicit message/event handoff edges, trace/timestamp-bearing span nodes, deterministic ten-component ranking and score explanations; tests remove handoffs to verify edges disappear | Observed execution links do not prove causation. |
 | FR-015–016: evaluation and chart | Two documented 21-case synthetic studies, matched baselines, per-fault metrics, sealed prediction hash, small SVG/CSV/JSON samples | The score rule changed after the exploratory study; only the fresh-seed run checks that revision. No independent system holdout. |
 | FR-017–020: reproducibility, cleanup, limits and environment | Seeds/configuration recorded, bounded CLI preflights, preview-only selected-file cleanup, one approved runtime and environment, reviewed dependency pins | Seeds do not reproduce OS scheduling or exact duration. Installer preflight is an operator procedure; there is no automatic installer. |
 
 See `PRODUCT_REQUIREMENTS.md` for complete acceptance wording, `TESTING_STRATEGY.md` for test scope and `EVALUATION_RESULTS.md` for exact measured numbers.
+
+`RESUME_EVIDENCE.md` maps the student's fixed resume text to commands, code and test evidence. A repeatable Pytest end-to-end cohort measured 12/12 Top-1 fault cases across two seeds and six scenarios, with 2/2 healthy abstentions. This small synthetic measurement is separate from the earlier CLI study and does not establish production accuracy.
 
 ## What the experiments support
 
@@ -30,6 +32,8 @@ The README gives PowerShell setup and command details. The learning notes explai
 
 ## Honest remaining work
 
+- Some PRD acceptance details extend beyond the fixed resume text: metric records are aggregated rather than carrying timestamp/window/label fields; cases do not yet record a software-version field or accept an explicit symptom window; representative peak RAM has not been documented. These should be completed before claiming exact PRD acceptance.
+- The lightweight evaluation baselines follow a matched-case protocol but are not RCAEval method adaptations. A comparison against independent or noisier telemetry remains future research work.
 - Simultaneous faults, dashboard, online RCA and optional OpenTelemetry are future extensions. A versioned multi-fault label shape would be needed; the existing queue, telemetry and graph boundaries remain usable.
 - Robustness to missing/noisy logs, more workloads, an independent system and external RCA datasets has not been evaluated. The diagnostic error stage is explicit in this simulator, making some cases easy.
 - The exporter writes three files separately. A crash between writes can leave a partial set; it will not overwrite those files automatically. Human inspection is required.

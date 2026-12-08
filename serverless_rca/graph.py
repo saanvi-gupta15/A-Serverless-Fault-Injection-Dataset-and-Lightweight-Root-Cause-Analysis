@@ -16,6 +16,11 @@ def build_graph(feature: dict[str, object]) -> dict[str, list[dict[str, object]]
         nodes[span_id] = {
             "id": span_id,
             "kind": "span",
+            "timestamp": record["timestamp"],
+            "trace_id": record["trace_id"],
+            "request_id": record["request_id"],
+            "message_id": record["message_id"],
+            "event_id": record["event_id"],
             "component": record["component"],
             "operation": record["operation"],
             "outcome": record["outcome"],
@@ -41,7 +46,13 @@ def build_graph(feature: dict[str, object]) -> dict[str, list[dict[str, object]]
         if handoff.get("kind") == "work-message" and handoff.get("message_id"):
             message_id = handoff["message_id"]
             node_id = f"message:{message_id}"
-            nodes[node_id] = {"id": node_id, "kind": "work-message", "component": "work-queue"}
+            nodes[node_id] = {
+                "id": node_id,
+                "kind": "work-message",
+                "component": "work-queue",
+                "message_id": message_id,
+                "order_id": handoff["order_id"],
+            }
             if producer in nodes:
                 edges.append(
                     {
@@ -66,7 +77,14 @@ def build_graph(feature: dict[str, object]) -> dict[str, list[dict[str, object]]
         elif handoff.get("kind") == "outbox-event" and handoff.get("event_id"):
             event_id = handoff["event_id"]
             node_id = f"event:{event_id}"
-            nodes[node_id] = {"id": node_id, "kind": "outbox-event", "component": "event-router"}
+            nodes[node_id] = {
+                "id": node_id,
+                "kind": "outbox-event",
+                "component": "event-router",
+                "event_id": event_id,
+                "message_id": handoff["message_id"],
+                "order_id": handoff["order_id"],
+            }
             if producer in nodes:
                 edges.append(
                     {

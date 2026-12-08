@@ -30,7 +30,7 @@ Simultaneous faults and a dashboard are extensions. They must fit the core model
 
 ## Current milestones — Blocks 1–4
 
-Implemented: a local FastAPI order interface, SQLite order/work-command transaction, leased worker, idempotency by `message_id`, outbox, local event router/subscriber, subscriber deduplication by `(subscriber_id,event_id)`, bounded JSON logs, healthy workload runner, six independent local fault scenarios, bounded retries/DLQ/quarantine and audited one-time replay, experiment identity and compact metrics. Block 3 added separate feature/label exports, explicit-handoff execution graphs and an explainable operational-stage ranker. Block 4 added four lightweight baselines, a no-graph ablation, sealed prediction evaluation, per-fault metrics, a bounded PowerShell demo and a dependency-free SVG chart. Finalization added injection intervals to new separate ground-truth labels, stronger case validation, a selected-file cleanup preview, fresh-clone instructions and a final evidence review.
+Implemented: a local FastAPI order interface, SQLite order/work-command transaction, leased worker, idempotency by `message_id`, outbox, local event router/subscriber, subscriber deduplication by `(subscriber_id,event_id)`, bounded JSON logs, healthy workload runner, six independent local fault scenarios, bounded retries/DLQ/quarantine and audited one-time replay, experiment identity and compact metrics. Block 3 added separate feature/label exports, explicit-handoff execution graphs and an explainable operational-stage ranker. Block 4 added four lightweight baselines, a no-graph ablation, sealed prediction evaluation, per-fault metrics, a bounded PowerShell demo and a dependency-free SVG chart. Finalization added injection intervals to new separate ground-truth labels, stronger case validation, a selected-file cleanup preview, fresh-clone instructions and a final evidence review. The fixed-resume alignment adds capacity-based local throttling, logical worker-slot cold delays, a local principal/action/resource policy check, trace identifiers on graph nodes and a complete Pytest-measured six-fault cohort.
 
 Verified: see `docs/IMPLEMENTATION_LOG.md` for actual test, lint, HTTP smoke-check, workload and storage measurements.
 
@@ -47,3 +47,4 @@ Not implemented: dashboard, simultaneous-fault experiments or AWS deployment (no
 - `docs/IMPLEMENTATION_LOG.md`
 - `docs/EVALUATION_RESULTS.md`
 - `docs/FINAL_REVIEW.md`
+- `docs/RESUME_EVIDENCE.md`
